@@ -3,15 +3,17 @@ package com.spockledorf.wellprovisioned.ui.settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.foundation.layout.Row
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.AlertDialog
@@ -22,6 +24,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
@@ -46,12 +49,14 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.spockledorf.wellprovisioned.R
 import com.spockledorf.wellprovisioned.data.backup.BackupException
+import com.spockledorf.wellprovisioned.domain.cart.MoneyText
 import com.spockledorf.wellprovisioned.domain.model.AppSettings
 import com.spockledorf.wellprovisioned.domain.model.MealSlot
 import com.spockledorf.wellprovisioned.domain.model.ThemeMode
@@ -60,6 +65,7 @@ import com.spockledorf.wellprovisioned.ui.plan.MealsShownDialog
 import com.spockledorf.wellprovisioned.ui.plan.WeekStartDialog
 import com.spockledorf.wellprovisioned.ui.plan.slotName
 import com.spockledorf.wellprovisioned.ui.theme.WellProvisionedTheme
+import java.text.NumberFormat
 import java.time.format.TextStyle
 
 public object SettingsTags {
@@ -112,6 +118,7 @@ public fun SettingsScreen(onBack: () -> Unit, viewModel: SettingsViewModel = hil
             onWeekStartChange = viewModel::setWeekStart,
             onVisibleSlotsChange = viewModel::setVisibleSlots,
             onThemeChange = viewModel::setThemeMode,
+            onSalesTaxChange = viewModel::setSalesTaxPercent,
             onBackUp = { createBackup.launch(viewModel.backupFileName()) },
             onRestore = { openBackup.launch(arrayOf(JSON_MIME, "text/plain", "application/octet-stream")) },
             onConfirmRestore = viewModel::confirmRestore,
@@ -128,6 +135,7 @@ public data class SettingsActions(
     val onWeekStartChange: (WeekStart) -> Unit = {},
     val onVisibleSlotsChange: (Set<MealSlot>) -> Unit = {},
     val onThemeChange: (ThemeMode) -> Unit = {},
+    val onSalesTaxChange: (Double) -> Unit = {},
     val onBackUp: () -> Unit = {},
     val onRestore: () -> Unit = {},
     val onConfirmRestore: () -> Unit = {},
@@ -135,7 +143,7 @@ public data class SettingsActions(
     val onLoadSample: () -> Unit = {},
 )
 
-private enum class SettingsDialog { NONE, WEEK_START, MEALS, THEME, SAMPLE }
+private enum class SettingsDialog { NONE, WEEK_START, MEALS, THEME, SALES_TAX, SAMPLE }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -163,6 +171,14 @@ public fun SettingsContent(
             current = settings.themeMode,
             onSelect = {
                 actions.onThemeChange(it)
+                close()
+            },
+            onDismiss = close,
+        )
+        SettingsDialog.SALES_TAX -> SalesTaxDialog(
+            current = settings.salesTaxPercent,
+            onSave = {
+                actions.onSalesTaxChange(it)
                 close()
             },
             onDismiss = close,
@@ -223,6 +239,17 @@ public fun SettingsContent(
                 title = stringResource(R.string.settings_meals_shown),
                 summary = MealSlot.entries.filter { it in settings.visibleSlots }.map { slotName(it) }.joinToString(", "),
                 onClick = { dialog = SettingsDialog.MEALS },
+            )
+
+            SectionHeader(R.string.settings_section_shopping)
+            Setting(
+                title = stringResource(R.string.settings_sales_tax),
+                summary = if (settings.salesTaxPercent > 0.0) {
+                    stringResource(R.string.settings_sales_tax_summary, formatPercent(settings.salesTaxPercent))
+                } else {
+                    stringResource(R.string.settings_sales_tax_off)
+                },
+                onClick = { dialog = SettingsDialog.SALES_TAX },
             )
 
             SectionHeader(R.string.settings_section_appearance)
@@ -310,6 +337,46 @@ private fun ThemeMode.labelRes(): Int = when (this) {
     ThemeMode.SYSTEM -> R.string.settings_theme_system
     ThemeMode.LIGHT -> R.string.settings_theme_light
     ThemeMode.DARK -> R.string.settings_theme_dark
+}
+
+/** "6", "8.875": up to three decimals, in the phone's number format. */
+internal fun formatPercent(percent: Double): String =
+    NumberFormat.getNumberInstance().apply { maximumFractionDigits = 3 }.format(percent)
+
+@Composable
+private fun SalesTaxDialog(current: Double, onSave: (Double) -> Unit, onDismiss: () -> Unit) {
+    var text by rememberSaveable { mutableStateOf(formatPercent(current)) }
+    val parsed = MoneyText.parsePercent(text)
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.settings_sales_tax)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(stringResource(R.string.settings_sales_tax_explain))
+                OutlinedTextField(
+                    value = text,
+                    onValueChange = { text = it },
+                    label = { Text(stringResource(R.string.settings_sales_tax_field)) },
+                    suffix = { Text("%") },
+                    isError = parsed == null,
+                    supportingText = if (parsed == null) {
+                        { Text(stringResource(R.string.settings_sales_tax_invalid)) }
+                    } else {
+                        null
+                    },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = { parsed?.let(onSave) }, enabled = parsed != null) {
+                Text(stringResource(R.string.settings_sales_tax_save))
+            }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.pantry_cancel)) } },
+    )
 }
 
 @Composable

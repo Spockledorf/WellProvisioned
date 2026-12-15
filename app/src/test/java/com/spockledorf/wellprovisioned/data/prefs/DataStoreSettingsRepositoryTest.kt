@@ -57,6 +57,18 @@ class DataStoreSettingsRepositoryTest {
     }
 
     @Test
+    fun salesTaxDefaultsToSixPercentAndRejectsNonsense() = runTest {
+        val repo = DataStoreSettingsRepository(dataStore())
+        assertEquals(6.0, repo.settings.first().salesTaxPercent, 0.0)
+        repo.setSalesTaxPercent(8.875)
+        assertEquals(8.875, repo.settings.first().salesTaxPercent, 0.0)
+        repo.setSalesTaxPercent(0.0)
+        assertEquals(0.0, repo.settings.first().salesTaxPercent, 0.0)
+        listOf(-1.0, 31.0, Double.NaN).forEach { repo.setSalesTaxPercent(it) }
+        assertEquals(0.0, repo.settings.first().salesTaxPercent, 0.0)
+    }
+
+    @Test
     fun rollingWeekRoundTripsAfterAFixedDay() = runTest {
         val repo = DataStoreSettingsRepository(dataStore())
         repo.setWeekStart(WeekStart.On(DayOfWeek.MONDAY))

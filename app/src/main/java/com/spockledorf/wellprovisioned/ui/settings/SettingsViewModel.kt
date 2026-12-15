@@ -83,6 +83,10 @@ public class SettingsViewModel @Inject constructor(
         viewModelScope.launch { settings.setThemeMode(mode) }
     }
 
+    public fun setSalesTaxPercent(percent: Double) {
+        viewModelScope.launch { settings.setSalesTaxPercent(percent) }
+    }
+
     /** Writes a backup to the file the user created. */
     public fun backUpTo(uri: Uri) = work {
         val written = runCatching { backup.export() }.mapCatching { files.write(uri, it).getOrThrow() }

@@ -3,10 +3,12 @@ package com.spockledorf.wellprovisioned.data.prefs
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
+import androidx.datastore.preferences.core.doublePreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
+import com.spockledorf.wellprovisioned.domain.cart.MoneyText
 import com.spockledorf.wellprovisioned.domain.model.AppSettings
 import com.spockledorf.wellprovisioned.domain.model.MealSlot
 import com.spockledorf.wellprovisioned.domain.model.ThemeMode
@@ -54,6 +56,13 @@ public class DataStoreSettingsRepository @Inject constructor(
         dataStore.edit { it[THEME_MODE] = mode.name }
     }
 
+    override suspend fun setSalesTaxPercent(percent: Double) {
+        if (!percent.isValidTax()) return
+        dataStore.edit { it[SALES_TAX_PERCENT] = percent }
+    }
+
+    private fun Double.isValidTax() = isFinite() && this in 0.0..MoneyText.MAX_TAX_PERCENT
+
     override suspend fun setHasSeededReferenceData(seeded: Boolean) {
         dataStore.edit { it[HAS_SEEDED] = seeded }
     }
@@ -71,6 +80,7 @@ public class DataStoreSettingsRepository @Inject constructor(
             unitPreference = enumOrNull<UnitPreference>(this[UNIT_PREFERENCE]) ?: defaults.unitPreference,
             themeMode = enumOrNull<ThemeMode>(this[THEME_MODE]) ?: defaults.themeMode,
             hasSeededReferenceData = this[HAS_SEEDED] ?: defaults.hasSeededReferenceData,
+            salesTaxPercent = this[SALES_TAX_PERCENT]?.takeIf { it.isValidTax() } ?: defaults.salesTaxPercent,
         )
     }
 
@@ -84,5 +94,6 @@ public class DataStoreSettingsRepository @Inject constructor(
         val UNIT_PREFERENCE = stringPreferencesKey("unit_preference")
         val THEME_MODE = stringPreferencesKey("theme_mode")
         val HAS_SEEDED = booleanPreferencesKey("has_seeded_reference_data")
+        val SALES_TAX_PERCENT = doublePreferencesKey("sales_tax_percent")
     }
 }

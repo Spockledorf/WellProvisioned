@@ -293,4 +293,14 @@
         <item quantity="other">Updated %1$d pantry items</item>
     </plurals>
     <string name="cook_failed">Couldn\'t update the pantry.</string>
+
+    <!-- Settings: shopping (M8) -->
+    <string name="settings_section_shopping">Shopping</string>
+    <string name="settings_sales_tax">Estimated sales tax</string>
+    <string name="settings_sales_tax_summary">%1$s%% added to the cart total</string>
+    <string name="settings_sales_tax_off">Off</string>
+    <string name="settings_sales_tax_explain">Added to the cart subtotal for an estimated total. Use 0 to turn it off.</string>
+    <string name="settings_sales_tax_field">Sales tax</string>
+    <string name="settings_sales_tax_invalid">Use a number from 0 to 30.</string>
+    <string name="settings_sales_tax_save">Save</string>
 </resources>

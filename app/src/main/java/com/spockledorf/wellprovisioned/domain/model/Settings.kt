@@ -18,8 +18,12 @@ public data class AppSettings(
     val unitPreference: UnitPreference = UnitPreference.US,
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
     val hasSeededReferenceData: Boolean = false,
+    /** Estimated sales tax added to the cart total (M8); 0 turns it off. */
+    val salesTaxPercent: Double = DEFAULT_SALES_TAX_PERCENT,
 ) {
     public companion object {
+        public const val DEFAULT_SALES_TAX_PERCENT: Double = 6.0
+
         public val DEFAULT_VISIBLE_SLOTS: Set<MealSlot> =
             setOf(MealSlot.BREAKFAST, MealSlot.LUNCH, MealSlot.DINNER)
     }

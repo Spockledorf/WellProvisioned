@@ -19,4 +19,7 @@ public interface SettingsRepository {
     public suspend fun setThemeMode(mode: ThemeMode)
 
     public suspend fun setHasSeededReferenceData(seeded: Boolean)
+
+    /** 0 to 30; anything else is ignored. */
+    public suspend fun setSalesTaxPercent(percent: Double)
 }
