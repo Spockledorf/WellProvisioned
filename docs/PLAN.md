@@ -124,11 +124,12 @@ Work in order. Each milestone ends with a green build, passing tests, and a shor
 - **Done when:** the sample week from `seed/sample_week.json` can be recreated in the UI.
 
 ### M5: Shopping list
-- [ ] Generate from a date range using the aggregation engine
-- [ ] Aisle grouping and ingredient to aisle mapping
-- [ ] Check off, manual items, "have it at home", clear checked
-- [ ] Regeneration keeps check state and manual items
-- [ ] Share as text
+- [x] Generate from a date range using the aggregation engine
+- [x] Aisle grouping and ingredient to aisle mapping
+- [x] Check off, manual items, "have it at home", clear checked
+- [x] Regeneration keeps check state and manual items
+- [x] Share as text
+- Notes: there is one current list. "Make shopping list" on the Plan menu, or "Make list for this week" on the Shop tab, builds it for a week; "Update from plan" rebuilds it for its own dates. Items go in their ingredient's default aisle from the recipe data; editing that mapping waits for the Settings screen. "Have it at home" and Delete are in each item's menu rather than on a swipe (swipe gestures can come with the M6 accessibility pass). A bought item that is now needed in a larger amount goes back on the list without the spec's "+1 tsp more" note, as section 7 allows. "Add ingredients to shopping list" from a recipe is not built yet. The done-when is covered by `ShoppingListGeneratorTest` (sample week, aisles, regeneration) and `ShopFlowTest` (the screens).
 - **Done when:** generating the list for the sample week gives a correct, aisle-grouped list, and editing the plan then regenerating does not lose the user's check marks.
 
 ### M6: Polish and safety net

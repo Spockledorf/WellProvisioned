@@ -32,18 +32,22 @@ com.spockledorf.wellprovisioned
 ├── domain/                      // PURE KOTLIN, no android.* imports
 │   ├── model/                   // Recipe, Ingredient, Unit, MealSlot, ShoppingItem, ...
 │   ├── quantity/                // Quantity parsing, formatting, unit conversion
-│   └── shopping/                // Aggregation engine (see SHOPPING_LIST_SPEC.md)
+│   ├── plan/                    // Weeks, week start, copy week, leftovers
+│   ├── recipes/                 // Recipe filtering and the editor form
+│   ├── repository/              // Repository interfaces
+│   └── shopping/                // Aggregation, regeneration merge, sorting, share text (SHOPPING_LIST_SPEC.md)
 ├── data/
 │   ├── db/                      // Room database, entities, DAOs, converters, migrations
 │   ├── repo/                    // Repositories (interfaces in domain, impls here)
 │   ├── seed/                    // Reference-data and sample-data loaders
+│   ├── shopping/                // ShoppingListGenerator: plan to saved list
 │   ├── backup/                  // Export and import
 │   └── prefs/                   // DataStore
 └── ui/
     ├── theme/
     ├── navigation/
     ├── components/              // Shared composables
-    ├── plan/
+    ├── plan/                    // week view, slot editor
     ├── recipes/                 // list, detail, editor
     ├── shop/
     └── settings/
