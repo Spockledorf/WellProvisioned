@@ -1,8 +1,13 @@
 name: CI
 
+# Private repo on GitHub Free: runs use the free monthly Actions allowance. Keep runs few and
+# short: push builds only main (pull requests cover other branches), docs-only changes skip CI.
 on:
   push:
+    branches: [main]
+    paths-ignore: ["**.md", "docs/**"]
   pull_request:
+    paths-ignore: ["**.md", "docs/**"]
 
 permissions:
   contents: read
@@ -15,7 +20,7 @@ jobs:
   build:
     name: Build, unit tests, lint
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
 
@@ -33,11 +38,13 @@ jobs:
       - name: Build, unit tests, lint
         run: ./gradlew assembleDebug testDebugUnitTest lint --stacktrace
 
+      # Artifacts count against the free 500 MB storage: upload only when something failed.
       - name: Upload test and lint reports
-        if: always()
+        if: failure()
         uses: actions/upload-artifact@v7
         with:
           name: reports
+          retention-days: 7
           path: |
             app/build/reports/
             app/build/test-results/

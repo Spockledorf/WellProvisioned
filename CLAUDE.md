@@ -44,6 +44,7 @@ Kotlin, Jetpack Compose + Material 3, MVVM with `StateFlow`, Navigation Compose,
 - Add the `INTERNET` permission, analytics, ads or third-party SDKs (MVP is fully offline).
 - Commit secrets, keystores, `local.properties`, or real `google-services.json`.
 - Edit files in `reference/` (the original spreadsheet is read-only reference).
+- Incur any charge on the user's GitHub account (free plan, private repo). Use only standard `ubuntu-latest` runners within the free Actions allowance: no larger runners, macOS or Windows runners, extra matrix jobs, scheduled workflows, or always-on artifact uploads. Never suggest adding a payment method or raising a budget.
 - Rename the package or applicationId without asking.
 - Use the spreadsheet's tab-name lookups, text-joined amounts, or fixed row caps as a design. They are the problems being fixed.
 
