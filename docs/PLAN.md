@@ -11,7 +11,7 @@ Status: planning. Check boxes in this file as work lands (see "Working agreement
 
 1. Do everything the spreadsheet did, with no fragile formulas or tab-name matching.
 2. Be fast and pleasant to use **in the store**: one hand, offline, big tap targets, grouped by aisle.
-3. Work fully offline on one phone. No account needed for the MVP.
+3. Work fully offline on one phone. No account needed for the MVP. Every feature works with no service or internet; only "Import from link" (M9) uses the network, and only when tapped.
 4. Be a clean, well-tested codebase that is easy to extend (sync, sharing, import) later.
 
 ## 2. From spreadsheet to app
@@ -41,12 +41,14 @@ Full analysis of the workbook, including its limits and quirks, is in `docs/SPRE
 - First-run option to load the sample data in `seed/`
 
 ### Should have (soon after MVP)
-- Scale a recipe's servings; scaled amounts flow into the shopping list
-- Pantry staples ("always have") that are left off the list automatically (now part of M7, Pantry)
-- Import a recipe from a web page link using the page's schema.org Recipe data
-- Copy a previous week's plan
-- Cook mode (screen on, step-by-step, tick off ingredients)
-- Light and dark themes with Material You dynamic color
+- Scale a recipe's servings; scaled amounts flow into the shopping list (M9: servings per planned meal)
+- Import a recipe: from pasted or shared text (offline), or from a web page link using the page's schema.org Recipe data (M9)
+- Cook mode (screen on, step-by-step, tick off ingredients) (M9)
+
+Done already:
+- Copy a previous week's plan (M2)
+- Light and dark themes, with Material You dynamic color on Android 12 and later (M6)
+- Pantry staples ("always have") left off the list automatically (M7)
 
 ### Later (ideas)
 - Household sync and shared list (needs a backend decision, see Open Questions)
@@ -164,8 +166,18 @@ A running total while shopping.
 - **Done when:** checking off three items with prices, one priced by weight, shows the right subtotal, and the prices survive a backup round trip.
 - Notes: money is whole cents, never a floating-point amount; per-unit prices round half up. A price is per lb, oz, kg, g or each; the amount and unit start from the list. Checked items without a price are counted under the subtotal, so it is clear the total is short. The last price is kept by item name, also after the list is cleared. The cart's Compose tests run at Robolectric's default size, as for the pantry dialogs. On the emulator, the migration to version 3 kept the list, and $2.50 + $3.49/lb x 1.6 lb gave $8.08, tax $0.48, total $8.56. Instrumented tests were not run.
 
-### M9+: Should-haves and later
-Pick from section 3 in priority order and add a milestone section here before starting.
+### M9: Servings, cook mode, import, units
+- [ ] Settings: units, US customary by default, metric as an option; amounts on the recipe page, in cook mode and on the list follow it
+- [ ] Servings per planned meal: set in the slot editor; shown on the plan; the list scales with it
+- [ ] "Add to plan" from a recipe page: pick the day and meal (and servings)
+- [ ] "Cooked it: update pantry" from the Plan tab, using that meal's servings
+- [ ] Cook mode: screen stays on, ingredients to tick (scaled), one step at a time, "Cooked it" at the end; from the recipe page and the plan
+- [ ] Import from text, offline: paste, or share selected text from any app; ingredients and steps are split out and open in the editor to check before saving
+- [ ] Import from a link: one HTTPS request when tapped, read the page's schema.org Recipe; works by sharing a link to the app too. With no connection it says so and suggests pasting the text. The only network use in the app.
+- **Done when:** a recipe planned for 8 instead of 4 doubles its list amounts; metric shows the list and recipe in g and ml; cook mode walks a recipe and ends in "Cooked it"; pasted recipe text and a saved recipe page (a test fixture, no network) both become a reviewable recipe; with the network unavailable the link import fails gracefully and nothing else is affected.
+
+### M10+: Later
+Pick from section 3 and add a milestone section here before starting.
 
 ## 6. Definition of done (every task)
 - Builds and passes `./gradlew testDebugUnitTest lint`
@@ -178,6 +190,6 @@ Pick from section 3 in priority order and add a milestone section here before st
 1. **GitHub:** **Decided:** `Spockledorf/WellProvisioned`, private. Push only with the user's go-ahead.
 2. **Package name:** **Decided:** `com.spockledorf.wellprovisioned` (namespace and applicationId).
 3. **Sync / sharing backend** (later): Firebase, Supabase, or a Google Drive file? Decide before starting any sync work.
-4. **Units:** US customary only, or metric too? The seed includes both; the UI may show a preference.
+4. **Units:** **Decided:** US customary by default, with a Settings toggle to metric (M9).
 5. **Slots:** **Decided:** show Breakfast, Lunch and Dinner by default. Breakfast is optional: it can be left empty and hidden in Settings. Snack exists in the model but is off by default.
 6. **Distribution:** personal sideload only, or Google Play eventually? (Affects signing, privacy policy and store listing work.)

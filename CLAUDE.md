@@ -41,7 +41,7 @@ Kotlin, Jetpack Compose + Material 3, MVVM with `StateFlow`, Navigation Compose,
 - Accessibility: content descriptions, 48dp touch targets, support font scaling, check contrast.
 
 ## Do not
-- Add the `INTERNET` permission, analytics, ads or third-party SDKs (MVP is fully offline).
+- Add analytics, ads or third-party SDKs, or use the network for anything except importing a recipe from a link the user tapped (M9; decided by the user). The `INTERNET` permission exists only for that: one HTTPS request per tap, size-limited, no other network use. Everything else must work with no service or internet.
 - Commit secrets, keystores, `local.properties`, or real `google-services.json`.
 - Edit files in `reference/` (the original spreadsheet is read-only reference).
 - Incur any charge on the user's GitHub account (free plan, private repo). Use only standard `ubuntu-latest` runners within the free Actions allowance: no larger runners, macOS or Windows runners, extra matrix jobs, scheduled workflows, or always-on artifact uploads. Never suggest adding a payment method or raising a budget.

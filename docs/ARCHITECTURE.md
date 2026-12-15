@@ -103,6 +103,6 @@ Nested: `RecipeDetail(id)`, `RecipeEditor(id?)`, `SlotEditor(date, slot)`, `Sett
 GitHub Actions on push and pull request: set up JDK, run `assembleDebug`, `testDebugUnitTest`, `lint`. Cache Gradle. No secrets needed. Do not add signing keys to the repo.
 
 ## Security and privacy
-- No network permission in the MVP. Add `INTERNET` only when a feature needs it, and document why.
+- The network is used for one thing only: "Import from link" (M9), when the user taps it. One HTTPS GET of that page with the platform HTTP client (no new library), a timeout and a size limit; the page's schema.org Recipe data is read and nothing else is sent or kept. Everything else works with no service or internet; with no connection the import says so and suggests pasting the text instead.
 - No analytics or third-party SDKs.
 - Never commit `local.properties`, keystores, or `google-services.json` with real keys.
