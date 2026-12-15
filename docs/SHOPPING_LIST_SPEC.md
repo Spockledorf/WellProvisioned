@@ -63,6 +63,8 @@ Fractions in display: round to the nearest **friendly fraction** within 2%: `1/8
 
 Metric units (`ml`, `l`, `g`, `kg`) use **decimals, never fractions**: up to 2 decimal places with trailing zeros trimmed (`1.2 l`, `750 g`).
 
+Amounts **converted** into metric from US units (the user prefers metric, or the class mixed systems and shows metric) round to kitchen steps, since the conversion is approximate anyway (M9): ml and g to the nearest `0.5` below 10, whole numbers below 100, the nearest `5` below 1000; l and kg to the nearest `0.05`. Never round down to zero: the smallest is `0.5`. So 2 cups is `475 ml` (473.18), 2 tbsp `30 ml`, 1/2 tsp `2.5 ml`, 4 lb `1.8 kg`. Amounts written in metric are not rounded.
+
 Pluralize the unit from the unit's `singular` / `plural` fields: quantity `<= 1` uses singular (`1 cup`, `1/2 cup`), otherwise plural (`2 cups`).
 
 ## 5. Worked examples (these are the tests)

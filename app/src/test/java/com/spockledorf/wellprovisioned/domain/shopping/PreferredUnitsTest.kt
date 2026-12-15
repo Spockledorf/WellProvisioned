@@ -19,9 +19,11 @@ class PreferredUnitsTest {
 
     @Test
     fun metricConvertsUsVolumeAndWeight() {
-        assertLine(473.176, "ml", metric.inPreferredUnits(line(2.0, "cup")))
-        assertLine(907.185, "g", metric.inPreferredUnits(line(2.0, "lb")))
-        assertLine(1.814, "kg", metric.inPreferredUnits(line(4.0, "lb")))
+        // Rounded to kitchen steps: 473.18 ml, 907.18 g, 1.81 kg.
+        assertLine(475.0, "ml", metric.inPreferredUnits(line(2.0, "cup")))
+        assertLine(905.0, "g", metric.inPreferredUnits(line(2.0, "lb")))
+        assertLine(1.8, "kg", metric.inPreferredUnits(line(4.0, "lb")))
+        assertLine(30.0, "ml", metric.inPreferredUnits(line(2.0, "tbsp")))
     }
 
     @Test

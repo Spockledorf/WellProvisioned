@@ -87,7 +87,23 @@ public class ShoppingListAggregator(
             val unit = first.unit!!
             return QuantityLine(baseTotal / unit.toBase!!, unit)
         }
-        return chooseDisplay(baseTotal, ladder)
+        val shown = chooseDisplay(baseTotal, ladder)
+        val converted = members.any { !it.unit!!.isMetric }
+        return if (converted && shown.unit?.isMetric == true) roundConverted(shown) else shown
+    }
+
+    /** Spec section 4: a US amount shown in metric rounds to a kitchen step. */
+    private fun roundConverted(line: QuantityLine): QuantityLine {
+        val amount = line.quantity
+        val large = line.unit!!.toBase!! >= LARGE_METRIC_BASE // l and kg
+        val step = when {
+            large -> 0.05
+            amount < 10.0 -> 0.5
+            amount < 100.0 -> 1.0
+            else -> 5.0
+        }
+        val rounded = (Math.round(amount / step) * step).coerceAtLeast(step)
+        return QuantityLine(rounded, line.unit)
     }
 
     /** A ladder rung: show in [unit] once the amount reaches [minimum] of it. */
@@ -130,6 +146,9 @@ public class ShoppingListAggregator(
     private companion object {
         /** Spec section 4: compare with a 0.5% epsilon, since 3 tsp is 0.99999 tbsp. */
         const val EPSILON = 0.005
+
+        /** l and kg are 1000 ml or g; their amounts round to 0.05. */
+        const val LARGE_METRIC_BASE = 1000.0
 
         // Unit id to the minimum amount of that unit before the ladder moves up to it.
         val US_VOLUME = listOf("tsp" to 0.0, "tbsp" to 1.0, "cup" to 0.25) // 3 tsp; 4 tbsp

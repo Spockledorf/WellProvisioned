@@ -40,8 +40,18 @@ class ShoppingListAggregatorTest {
 
     @Test
     fun metricPreferenceConvertsUsAmounts() {
-        assertEquals(listOf("473.18 ml"), lines(need("Milk", 2.0, "cup"), preferMetric = true))
-        assertEquals(listOf("1.81 kg"), lines(need("Flour", 4.0, "lb"), preferMetric = true))
+        // Converted amounts round to kitchen steps (spec section 4); 2 cups is 473.18 ml.
+        assertEquals(listOf("475 ml"), lines(need("Milk", 2.0, "cup"), preferMetric = true))
+        assertEquals(listOf("1.8 kg"), lines(need("Flour", 4.0, "lb"), preferMetric = true))
+        assertEquals(listOf("30 ml"), lines(need("Oil", 2.0, "tbsp"), preferMetric = true))
+        assertEquals(listOf("2.5 ml"), lines(need("Salt", 0.5, "tsp"), preferMetric = true))
+        assertEquals(listOf("0.5 ml"), lines(need("Salt", 0.0625, "tsp"), preferMetric = true))
+    }
+
+    @Test
+    fun amountsWrittenInMetricAreNotRounded() {
+        assertEquals(listOf("473 ml"), lines(need("Milk", 473.0, "ml"), preferMetric = true))
+        assertEquals(listOf("1.23 kg"), lines(need("Flour", 1234.0, "g"), preferMetric = true))
     }
 
     @Test
