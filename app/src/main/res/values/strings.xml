@@ -303,4 +303,36 @@
     <string name="settings_sales_tax_field">Sales tax</string>
     <string name="settings_sales_tax_invalid">Use a number from 0 to 30.</string>
     <string name="settings_sales_tax_save">Save</string>
+
+    <!-- Shop: cart subtotal (M8) -->
+    <plurals name="cart_subtotal">
+        <item quantity="one">Cart subtotal (%1$d item)</item>
+        <item quantity="other">Cart subtotal (%1$d items)</item>
+    </plurals>
+    <plurals name="cart_unpriced">
+        <item quantity="one">%1$d checked item has no price</item>
+        <item quantity="other">%1$d checked items have no price</item>
+    </plurals>
+    <string name="cart_tax">Est. sales tax (%1$s%%)</string>
+    <string name="cart_total">Est. total</string>
+    <string name="cart_add_price">Add price</string>
+    <string name="cart_add_price_for">Add price for %1$s</string>
+    <string name="cart_price_for">Price for %1$s: %2$s. Change it</string>
+    <string name="cart_per_unit">%1$s/%2$s × %3$s = %4$s</string>
+    <string name="cart_per_each">%1$s each × %2$s = %3$s</string>
+    <string name="cart_add_menu">Add to cart…</string>
+    <string name="cart_add_title">Add to cart</string>
+    <string name="cart_price_title">Price: %1$s</string>
+    <string name="cart_name">Item</string>
+    <string name="cart_name_missing">Enter what you\'re buying.</string>
+    <string name="cart_mode_total">Total price</string>
+    <string name="cart_mode_per_unit">Price per unit (by weight)</string>
+    <string name="cart_total_price">Price</string>
+    <string name="cart_unit_price">Price per unit</string>
+    <string name="cart_amount_bought">Amount bought</string>
+    <string name="cart_price_invalid">Enter a price like 3.49.</string>
+    <string name="cart_amount_invalid">Enter an amount like 1.6.</string>
+    <string name="cart_remove_price">Remove price</string>
+    <string name="cart_save">Save</string>
+    <string name="cart_price_failed">Couldn\'t save the price.</string>
 </resources>

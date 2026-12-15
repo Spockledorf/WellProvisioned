@@ -22,6 +22,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.rules.ActivityScenarioRule
@@ -31,18 +32,23 @@ import com.spockledorf.wellprovisioned.data.seed.SampleDataLoader
 import com.spockledorf.wellprovisioned.data.shopping.ShoppingListGenerator
 import com.spockledorf.wellprovisioned.domain.model.MealSlot
 import com.spockledorf.wellprovisioned.domain.model.PantryItem
+import com.spockledorf.wellprovisioned.domain.model.Price
+import com.spockledorf.wellprovisioned.domain.model.ShoppingStatus
 import com.spockledorf.wellprovisioned.domain.plan.WeekStart
 import com.spockledorf.wellprovisioned.domain.repository.PantryRepository
 import com.spockledorf.wellprovisioned.domain.repository.ReferenceDataRepository
+import com.spockledorf.wellprovisioned.domain.repository.ShoppingListRepository
 import com.spockledorf.wellprovisioned.ui.navigation.WellProvisionedAppShell
 import com.spockledorf.wellprovisioned.ui.plan.PlanTags
 import com.spockledorf.wellprovisioned.ui.recipes.CookTags
+import com.spockledorf.wellprovisioned.ui.shop.ShopTags
 import com.spockledorf.wellprovisioned.ui.theme.WellProvisionedTheme
 import dagger.hilt.android.testing.HiltAndroidRule
 import dagger.hilt.android.testing.HiltAndroidTest
 import dagger.hilt.android.testing.HiltTestApplication
 import java.time.LocalDate
 import javax.inject.Inject
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -73,6 +79,7 @@ class AccessibilityTest {
     @Inject lateinit var sampleData: SampleDataLoader
     @Inject lateinit var generator: ShoppingListGenerator
     @Inject lateinit var pantry: PantryRepository
+    @Inject lateinit var shopping: ShoppingListRepository
     @Inject lateinit var referenceData: ReferenceDataRepository
 
     private val today = LocalDate.now()
@@ -192,6 +199,36 @@ class AccessibilityTest {
         compose.onNodeWithText(text(R.string.recipe_cooked_it)).performClick()
         waitFor(hasTestTag(CookTags.row("oil")))
         check("Cooked-it dialog")
+        assertTrue("At font scale $fontScale:\n" + problems.joinToString("\n"), problems.isEmpty())
+    }
+
+    @Test
+    @Config(qualifiers = "w320dp-h470dp")
+    fun cartAndPriceDialogAtNormalFontSize() = cartAndPriceDialog(fontScale = 1f)
+
+    @Test
+    @Config(qualifiers = "w320dp-h470dp")
+    fun cartAndPriceDialogAtDoubleFontSize() = cartAndPriceDialog(fontScale = 2f)
+
+    private fun cartAndPriceDialog(fontScale: Float) {
+        val first = runBlocking {
+            val list = shopping.observeCurrentList().first()!!
+            shopping.items(list.id).first().also {
+                shopping.setStatus(it.id, ShoppingStatus.BOUGHT)
+                shopping.setPrice(it.id, Price.Total(499)).getOrThrow()
+            }
+        }
+        setShell(fontScale)
+        waitFor(hasText(text(R.string.nav_shop)) and isSelectable())
+        compose.onNode(hasText(text(R.string.nav_shop)) and isSelectable()).performClick()
+        waitFor(hasTestTag(ShopTags.CART))
+        compose.onNodeWithTag(ShopTags.LIST).performScrollToNode(hasTestTag(ShopTags.price(first.key)))
+        check("Shop with cart")
+        compose.onNodeWithTag(ShopTags.price(first.key)).performClick()
+        waitFor(hasText(text(R.string.cart_mode_per_unit)))
+        compose.onNodeWithText(text(R.string.cart_mode_per_unit)).performClick()
+        waitFor(hasText(text(R.string.cart_amount_bought)))
+        check("Price dialog")
         assertTrue("At font scale $fontScale:\n" + problems.joinToString("\n"), problems.isEmpty())
     }
 

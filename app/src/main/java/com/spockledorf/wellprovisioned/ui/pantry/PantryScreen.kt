@@ -74,6 +74,7 @@ import com.spockledorf.wellprovisioned.domain.quantity.QuantityLine
 import com.spockledorf.wellprovisioned.ui.components.EmptyState
 import com.spockledorf.wellprovisioned.ui.components.LoadErrorState
 import com.spockledorf.wellprovisioned.ui.components.LoadingState
+import com.spockledorf.wellprovisioned.ui.components.UnitMenu
 import com.spockledorf.wellprovisioned.ui.components.MenuEntry
 import com.spockledorf.wellprovisioned.ui.components.OverflowMenu
 import com.spockledorf.wellprovisioned.ui.components.menuLabel
@@ -299,40 +300,6 @@ private fun PantryItemDialog(form: PantryForm, units: List<UnitDef>, actions: Pa
         confirmButton = { TextButton(onClick = actions.onSave) { Text(stringResource(R.string.pantry_save)) } },
         dismissButton = { TextButton(onClick = actions.onCancel) { Text(stringResource(R.string.pantry_cancel)) } },
     )
-}
-
-/**
- * The unit as a button that opens a menu. A plain menu rather than the editor's exposed dropdown
- * field, which measures itself against the window and does not settle inside a dialog.
- */
-@Composable
-private fun UnitMenu(selectedId: String?, units: List<UnitDef>, onSelected: (String?) -> Unit) {
-    var open by remember { mutableStateOf(false) }
-    val none = stringResource(R.string.editor_unit_none)
-    val selected = units.firstOrNull { it.id == selectedId }?.shortLabel() ?: none
-    val label = stringResource(R.string.pantry_unit_button, selected)
-    Box {
-        OutlinedButton(
-            onClick = { open = true },
-            modifier = Modifier
-                .fillMaxWidth()
-                .heightIn(min = 48.dp),
-        ) {
-            Text(label, modifier = Modifier.weight(1f))
-            Icon(Icons.Filled.ArrowDropDown, contentDescription = null)
-        }
-        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-            (listOf<Pair<String?, String>>(null to none) + units.map { it.id to it.menuLabel() }).forEach { (id, text) ->
-                DropdownMenuItem(
-                    text = { Text(text) },
-                    onClick = {
-                        open = false
-                        onSelected(id)
-                    },
-                )
-            }
-        }
-    }
 }
 
 private val previewCup = UnitDef("cup", "cup", "cups", "cup", Dimension.VOLUME, 236.588)

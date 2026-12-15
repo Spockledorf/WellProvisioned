@@ -42,6 +42,7 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -58,6 +59,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
@@ -92,6 +94,10 @@ public object ShopTags {
     public const val LIST: String = "shop"
     public const val ADD_FIELD: String = "shop:add"
     public fun item(key: String): String = "shop:item:$key"
+
+    public const val CART: String = "shop:cart"
+
+    public fun price(key: String): String = "shop:price:$key"
 }
 
 private const val AT_HOME_KEY = "atHome"
@@ -116,6 +122,7 @@ public fun ShopScreen(onOpenSettings: () -> Unit, viewModel: ShopViewModel = hil
                 ShopEvent.GenerateFailed -> snackbarHostState.showSnackbar(resources.getString(R.string.shop_generate_failed))
                 ShopEvent.AddFailed -> snackbarHostState.showSnackbar(resources.getString(R.string.shop_add_failed))
                 ShopEvent.MoveFailed -> snackbarHostState.showSnackbar(resources.getString(R.string.shop_move_failed))
+                ShopEvent.PriceFailed -> snackbarHostState.showSnackbar(resources.getString(R.string.cart_price_failed))
                 is ShopEvent.MovedToPantry -> {
                     val result = snackbarHostState.showSnackbar(
                         resources.getQuantityString(R.plurals.shop_moved_to_pantry, event.count, event.count),
@@ -151,10 +158,28 @@ public fun ShopScreen(onOpenSettings: () -> Unit, viewModel: ShopViewModel = hil
     val plusSome = stringResource(R.string.shop_plus_some)
     val shareChooserTitle = stringResource(R.string.shop_share)
 
+    val priceForm by viewModel.priceForm.collectAsStateWithLifecycle()
+    val priceUnits by viewModel.priceUnits.collectAsStateWithLifecycle()
+    priceForm?.let { form ->
+        PriceDialog(
+            form = form,
+            units = priceUnits,
+            actions = PriceActions(
+                onChange = viewModel::onPriceFormChange,
+                onNameDone = viewModel::lookUpLastPrice,
+                onSave = viewModel::savePrice,
+                onRemove = viewModel::removePrice,
+                onCancel = viewModel::cancelPrice,
+            ),
+        )
+    }
+
     ShopContent(
         state = state,
         snackbarHostState = snackbarHostState,
         actions = ShopActions(
+            onPrice = viewModel::startPricing,
+            onAddToCart = viewModel::startAddingToCart,
             onToggleBought = viewModel::toggleBought,
             onHaveAtHome = viewModel::setHaveAtHome,
             onRemove = viewModel::remove,
@@ -182,6 +207,9 @@ public data class ShopActions(
     val onMakeForThisWeek: () -> Unit = {},
     val onClearChecked: () -> Unit = {},
     val onMoveToPantry: () -> Unit = {},
+    /** Opens the price dialog for a checked item (M8). */
+    val onPrice: (ShoppingItem) -> Unit = {},
+    val onAddToCart: () -> Unit = {},
     val onShare: () -> Unit = {},
     val onOpenSettings: () -> Unit = {},
 )
@@ -204,6 +232,7 @@ public fun ShopContent(
         modifier = modifier,
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
         snackbarHost = { SnackbarHost(snackbarHostState) },
+        bottomBar = { state.cart?.let { CartBar(it, state.salesTaxPercent) } },
         topBar = {
             TopAppBar(
                 title = {
@@ -223,6 +252,7 @@ public fun ShopContent(
                     }
                     OverflowMenu(
                         listOfNotNull(
+                            MenuEntry(stringResource(R.string.cart_add_menu), onClick = actions.onAddToCart),
                             MenuEntry(
                                 stringResource(R.string.shop_move_to_pantry),
                                 enabled = state.sections.boughtCount > 0,
@@ -432,7 +462,28 @@ private fun ItemRow(item: ShoppingItem, actions: ShopActions) {
                 }
             }
         }
+        if (bought) PriceButton(item, actions)
         ItemMenu(item, atHome, actions)
+    }
+}
+
+/** On a checked item: its price, or "Add price". Opens the price dialog. */
+@Composable
+private fun PriceButton(item: ShoppingItem, actions: ShopActions) {
+    val price = item.price
+    val description = if (price == null) {
+        stringResource(R.string.cart_add_price_for, item.displayName)
+    } else {
+        stringResource(R.string.cart_price_for, item.displayName, priceText(price, detailed = true))
+    }
+    TextButton(
+        onClick = { actions.onPrice(item) },
+        modifier = Modifier
+            .heightIn(min = 48.dp)
+            .testTag(ShopTags.price(item.key))
+            .semantics { contentDescription = description },
+    ) {
+        Text(if (price == null) stringResource(R.string.cart_add_price) else priceText(price, detailed = false))
     }
 }
 
