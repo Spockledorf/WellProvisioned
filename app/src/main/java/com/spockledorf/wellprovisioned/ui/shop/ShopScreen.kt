@@ -268,13 +268,15 @@ public fun ShopContent(
 @Composable
 private fun Subtitle(list: ShoppingList, sections: ShoppingSections) {
     val left = sections.remainingCount
+    val start = formatDate(list.startDate, MONTH_DAY)
+    val end = formatDate(list.endDate, MONTH_DAY)
     Text(
-        stringResource(
-            R.string.shop_subtitle,
-            formatDate(list.startDate, MONTH_DAY),
-            formatDate(list.endDate, MONTH_DAY),
-            if (left == 0) stringResource(R.string.shop_all_done) else pluralStringResource(R.plurals.shop_left, left, left),
-        ),
+        when {
+            left > 0 -> stringResource(R.string.shop_subtitle, start, end, pluralStringResource(R.plurals.shop_left, left, left))
+            sections.boughtCount > 0 -> stringResource(R.string.shop_subtitle, start, end, stringResource(R.string.shop_all_done))
+            // Nothing on the list yet: just the dates.
+            else -> stringResource(R.string.plan_week_range, start, end)
+        },
         style = MaterialTheme.typography.bodyMedium,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
