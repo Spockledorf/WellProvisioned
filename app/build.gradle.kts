@@ -44,8 +44,6 @@ android {
     sourceSets {
         // The repo's seed/ folder is the single source of seed data; ship it as assets.
         getByName("main").assets.srcDir(rootProject.file("seed"))
-        // Exported Room schemas, for the instrumented migration tests (never shipped in the app).
-        getByName("androidTest").assets.srcDir(file("schemas"))
     }
     testOptions {
         // Robolectric tests (Room, DataStore, seed assets) read merged resources and assets.

@@ -2,11 +2,13 @@ package com.spockledorf.wellprovisioned.di
 
 import com.spockledorf.wellprovisioned.data.repo.RoomIngredientRepository
 import com.spockledorf.wellprovisioned.data.repo.RoomMealPlanRepository
+import com.spockledorf.wellprovisioned.data.repo.RoomPantryRepository
 import com.spockledorf.wellprovisioned.data.repo.RoomRecipeRepository
 import com.spockledorf.wellprovisioned.data.repo.RoomReferenceDataRepository
 import com.spockledorf.wellprovisioned.data.repo.RoomShoppingListRepository
 import com.spockledorf.wellprovisioned.domain.repository.IngredientRepository
 import com.spockledorf.wellprovisioned.domain.repository.MealPlanRepository
+import com.spockledorf.wellprovisioned.domain.repository.PantryRepository
 import com.spockledorf.wellprovisioned.domain.repository.RecipeRepository
 import com.spockledorf.wellprovisioned.domain.repository.ReferenceDataRepository
 import com.spockledorf.wellprovisioned.domain.repository.ShoppingListRepository
@@ -25,6 +27,9 @@ public abstract class RepositoryModule {
 
     @Binds
     internal abstract fun ingredients(impl: RoomIngredientRepository): IngredientRepository
+
+    @Binds
+    internal abstract fun pantry(impl: RoomPantryRepository): PantryRepository
 
     @Binds
     internal abstract fun recipes(impl: RoomRecipeRepository): RecipeRepository
