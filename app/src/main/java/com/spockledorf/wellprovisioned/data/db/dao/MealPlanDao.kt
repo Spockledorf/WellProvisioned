@@ -33,6 +33,9 @@ public interface MealPlanDao {
     @Insert
     public suspend fun insert(entry: MealPlanEntryEntity)
 
+    @Query("DELETE FROM meal_plan_entries WHERE id IN (:ids)")
+    public suspend fun deleteByIds(ids: List<String>)
+
     @Query("DELETE FROM meal_plan_entries WHERE date = :date AND slot = :slot")
     public suspend fun deleteSlot(date: LocalDate, slot: MealSlot)
 

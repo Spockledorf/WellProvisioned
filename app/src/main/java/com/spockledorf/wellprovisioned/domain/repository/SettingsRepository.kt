@@ -4,13 +4,13 @@ import com.spockledorf.wellprovisioned.domain.model.AppSettings
 import com.spockledorf.wellprovisioned.domain.model.MealSlot
 import com.spockledorf.wellprovisioned.domain.model.ThemeMode
 import com.spockledorf.wellprovisioned.domain.model.UnitPreference
-import java.time.DayOfWeek
+import com.spockledorf.wellprovisioned.domain.plan.WeekStart
 import kotlinx.coroutines.flow.Flow
 
 public interface SettingsRepository {
     public val settings: Flow<AppSettings>
 
-    public suspend fun setWeekStartDay(day: DayOfWeek)
+    public suspend fun setWeekStart(weekStart: WeekStart)
 
     public suspend fun setVisibleSlots(slots: Set<MealSlot>)
 

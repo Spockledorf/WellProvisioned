@@ -4,6 +4,7 @@ import androidx.room.withTransaction
 import com.spockledorf.wellprovisioned.data.db.WellProvisionedDatabase
 import com.spockledorf.wellprovisioned.data.db.entity.MealPlanEntryEntity
 import com.spockledorf.wellprovisioned.data.repo.Mappers.toDomain
+import com.spockledorf.wellprovisioned.data.repo.Mappers.toEntity
 import com.spockledorf.wellprovisioned.domain.model.MealEntryType
 import com.spockledorf.wellprovisioned.domain.model.MealPlanEntry
 import com.spockledorf.wellprovisioned.domain.model.MealSlot
@@ -62,5 +63,26 @@ public class RoomMealPlanRepository @Inject constructor(
 
     override suspend fun clearSlot(date: LocalDate, slot: MealSlot) {
         dao.deleteSlot(date, slot)
+    }
+
+    override suspend fun addEntries(entries: List<MealPlanEntry>): List<MealPlanEntry> = db.withTransaction {
+        val now = clock.millis()
+        entries.filter { entry ->
+            val recipeOk = entry.type != MealEntryType.RECIPE ||
+                entry.recipeId?.let { db.recipeDao().byId(it) } != null
+            recipeOk && dao.inSlot(entry.date, entry.slot) == null
+        }.map { entry ->
+            val saved = entry.copy(createdAt = now, updatedAt = now)
+            dao.insert(saved.toEntity())
+            saved
+        }
+    }
+
+    override suspend fun deleteEntries(ids: Collection<String>) {
+        ids.chunked(MAX_IDS_PER_QUERY).forEach { dao.deleteByIds(it) }
+    }
+
+    private companion object {
+        const val MAX_IDS_PER_QUERY = 500
     }
 }

@@ -1,6 +1,6 @@
 package com.spockledorf.wellprovisioned.domain.model
 
-import java.time.DayOfWeek
+import com.spockledorf.wellprovisioned.domain.plan.WeekStart
 
 /**
  * Unit display preference. US: US customary, except metric when every combined amount is metric
@@ -11,7 +11,8 @@ public enum class UnitPreference { US, METRIC }
 public enum class ThemeMode { SYSTEM, LIGHT, DARK }
 
 public data class AppSettings(
-    val weekStartDay: DayOfWeek = DayOfWeek.MONDAY,
+    /** Rolling (today plus six days) by default, as in PLAN.md section 4. */
+    val weekStart: WeekStart = WeekStart.Today,
     /** Breakfast, Lunch and Dinner by default; Breakfast can be hidden (PLAN.md section 7). */
     val visibleSlots: Set<MealSlot> = DEFAULT_VISIBLE_SLOTS,
     val unitPreference: UnitPreference = UnitPreference.US,

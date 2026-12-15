@@ -1,0 +1,126 @@
+package com.spockledorf.wellprovisioned.domain.plan
+
+import com.spockledorf.wellprovisioned.domain.model.MealEntryType
+import com.spockledorf.wellprovisioned.domain.model.MealPlanEntry
+import com.spockledorf.wellprovisioned.domain.model.MealSlot
+import java.time.DayOfWeek
+import java.time.LocalDate
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class PlanWeekTest {
+
+    // Tuesday 15 December 2026.
+    private val today = LocalDate.of(2026, 12, 15)
+
+    private fun entry(
+        date: LocalDate,
+        slot: MealSlot,
+        type: MealEntryType = MealEntryType.RECIPE,
+        recipeId: String? = "r",
+        text: String? = null,
+        id: String = "$date-$slot",
+        leftoversFrom: String? = null,
+    ) = MealPlanEntry(date, slot, type, recipeId = recipeId, text = text, id = id, leftoversFromEntryId = leftoversFrom)
+
+    @Test
+    fun rollingWeekStartsToday() {
+        val week = WeekStart.Today.weekContaining(today)
+        assertEquals(DateRange(today, today.plusDays(6)), week)
+        assertEquals(7, week.days.size)
+    }
+
+    @Test
+    fun fixedWeekStartsOnThatDayOnOrBeforeToday() {
+        assertEquals(LocalDate.of(2026, 12, 14), WeekStart.On(DayOfWeek.MONDAY).weekContaining(today).start)
+        assertEquals(LocalDate.of(2026, 12, 15), WeekStart.On(DayOfWeek.TUESDAY).weekContaining(today).start)
+        assertEquals(LocalDate.of(2026, 12, 13), WeekStart.On(DayOfWeek.SUNDAY).weekContaining(today).start)
+        assertEquals(LocalDate.of(2026, 12, 9), WeekStart.On(DayOfWeek.WEDNESDAY).weekContaining(today).start)
+    }
+
+    @Test
+    fun weeksShiftBySevenDays() {
+        val week = WeekStart.Today.weekContaining(today)
+        assertEquals(DateRange(today.plusDays(7), today.plusDays(13)), week.shiftedWeeks(1))
+        assertEquals(DateRange(today.minusDays(7), today.minusDays(1)), week.shiftedWeeks(-1))
+        assertTrue(today in week)
+        assertTrue(today.plusDays(7) !in week)
+    }
+
+    @Test
+    fun weekGridShowsVisibleSlotsInMealOrder() {
+        val week = WeekStart.Today.weekContaining(today)
+        val dinner = entry(today, MealSlot.DINNER)
+        val days = buildWeek(week, listOf(dinner), setOf(MealSlot.DINNER, MealSlot.BREAKFAST, MealSlot.LUNCH))
+        assertEquals(week.days, days.map { it.date })
+        assertEquals(listOf(MealSlot.BREAKFAST, MealSlot.LUNCH, MealSlot.DINNER), days[0].cells.map { it.slot })
+        assertEquals(dinner, days[0].cells[2].entry)
+        assertNull(days[1].cells[2].entry)
+    }
+
+    @Test
+    fun hiddenSlotStillShowsOnADayThatHasAnEntryInIt() {
+        val week = WeekStart.Today.weekContaining(today)
+        val breakfast = entry(today.plusDays(2), MealSlot.BREAKFAST, MealEntryType.NOTE, recipeId = null, text = "Eggs")
+        val days = buildWeek(week, listOf(breakfast), setOf(MealSlot.LUNCH, MealSlot.DINNER))
+        assertEquals(listOf(MealSlot.LUNCH, MealSlot.DINNER), days[0].cells.map { it.slot })
+        assertEquals(listOf(MealSlot.BREAKFAST, MealSlot.LUNCH, MealSlot.DINNER), days[2].cells.map { it.slot })
+    }
+
+    @Test
+    fun entriesOutsideTheRangeAreIgnored() {
+        val week = WeekStart.Today.weekContaining(today)
+        val days = buildWeek(week, listOf(entry(today.minusDays(1), MealSlot.DINNER)), setOf(MealSlot.DINNER))
+        assertTrue(days.all { day -> day.cells.all { it.entry == null } })
+    }
+
+    @Test
+    fun copyMovesEntriesForwardAndFillsOnlyEmptySlots() {
+        val lastMonday = LocalDate.of(2026, 12, 7)
+        val source = listOf(
+            entry(lastMonday, MealSlot.DINNER, id = "a"),
+            entry(lastMonday.plusDays(1), MealSlot.LUNCH, MealEntryType.NOTE, recipeId = null, text = "Salad", id = "b"),
+        )
+        val occupied = setOf(lastMonday.plusDays(8) to MealSlot.LUNCH)
+        var n = 0
+        val copies = copyEntries(source, byDays = 7, occupied = occupied, newId = { "new${n++}" })
+        assertEquals(1, copies.size)
+        val copy = copies.single()
+        assertEquals(lastMonday.plusDays(7), copy.date)
+        assertEquals(MealSlot.DINNER, copy.slot)
+        assertEquals("r", copy.recipeId)
+        assertEquals("new0", copy.id)
+        assertEquals(0L, copy.createdAt)
+    }
+
+    @Test
+    fun copiedLeftoversPointAtTheCopiedMeal() {
+        val monday = LocalDate.of(2026, 12, 7)
+        val source = listOf(
+            entry(monday, MealSlot.DINNER, id = "tacos"),
+            entry(monday.plusDays(1), MealSlot.LUNCH, MealEntryType.LEFTOVERS, recipeId = null, id = "lo", leftoversFrom = "tacos"),
+            entry(monday.plusDays(2), MealSlot.LUNCH, MealEntryType.LEFTOVERS, recipeId = null, id = "lo2", leftoversFrom = "older"),
+        )
+        var n = 0
+        val copies = copyEntries(source, byDays = 7, occupied = emptySet(), newId = { "new${n++}" }).associateBy { it.date }
+        val tacos = copies.getValue(monday.plusDays(7))
+        assertEquals(tacos.id, copies.getValue(monday.plusDays(8)).leftoversFromEntryId)
+        assertNull(copies.getValue(monday.plusDays(9)).leftoversFromEntryId) // source not copied
+    }
+
+    @Test
+    fun leftoverSourcesAreEarlierRecipeMealsNewestFirst() {
+        val monday = LocalDate.of(2026, 12, 14)
+        val entries = listOf(
+            entry(monday, MealSlot.DINNER, id = "mon-dinner"),
+            entry(monday.plusDays(1), MealSlot.LUNCH, MealEntryType.NOTE, recipeId = null, id = "note"),
+            entry(monday.plusDays(1), MealSlot.BREAKFAST, id = "tue-breakfast"),
+            entry(monday.plusDays(1), MealSlot.DINNER, id = "tue-dinner"),
+            entry(monday.plusDays(2), MealSlot.DINNER, id = "wed-dinner"),
+        )
+        val sources = leftoverSources(entries, monday.plusDays(1), MealSlot.DINNER)
+        assertEquals(listOf("tue-breakfast", "mon-dinner"), sources.map { it.id })
+    }
+}

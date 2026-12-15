@@ -8,6 +8,7 @@ import com.spockledorf.wellprovisioned.domain.model.AppSettings
 import com.spockledorf.wellprovisioned.domain.model.MealSlot
 import com.spockledorf.wellprovisioned.domain.model.ThemeMode
 import com.spockledorf.wellprovisioned.domain.model.UnitPreference
+import com.spockledorf.wellprovisioned.domain.plan.WeekStart
 import java.io.File
 import java.time.DayOfWeek
 import kotlinx.coroutines.CoroutineScope
@@ -32,20 +33,20 @@ class DataStoreSettingsRepositoryTest {
         val settings = DataStoreSettingsRepository(dataStore()).settings.first()
         assertEquals(AppSettings(), settings)
         assertEquals(setOf(MealSlot.BREAKFAST, MealSlot.LUNCH, MealSlot.DINNER), settings.visibleSlots)
-        assertEquals(DayOfWeek.MONDAY, settings.weekStartDay)
+        assertEquals(WeekStart.Today, settings.weekStart)
     }
 
     @Test
     fun valuesRoundTrip() = runTest {
         val repo = DataStoreSettingsRepository(dataStore())
-        repo.setWeekStartDay(DayOfWeek.SUNDAY)
+        repo.setWeekStart(WeekStart.On(DayOfWeek.SUNDAY))
         repo.setVisibleSlots(setOf(MealSlot.LUNCH, MealSlot.DINNER))
         repo.setUnitPreference(UnitPreference.METRIC)
         repo.setThemeMode(ThemeMode.DARK)
         repo.setHasSeededReferenceData(true)
         assertEquals(
             AppSettings(
-                weekStartDay = DayOfWeek.SUNDAY,
+                weekStart = WeekStart.On(DayOfWeek.SUNDAY),
                 visibleSlots = setOf(MealSlot.LUNCH, MealSlot.DINNER),
                 unitPreference = UnitPreference.METRIC,
                 themeMode = ThemeMode.DARK,
@@ -53,6 +54,14 @@ class DataStoreSettingsRepositoryTest {
             ),
             repo.settings.first(),
         )
+    }
+
+    @Test
+    fun rollingWeekRoundTripsAfterAFixedDay() = runTest {
+        val repo = DataStoreSettingsRepository(dataStore())
+        repo.setWeekStart(WeekStart.On(DayOfWeek.MONDAY))
+        repo.setWeekStart(WeekStart.Today)
+        assertEquals(WeekStart.Today, repo.settings.first().weekStart)
     }
 
     @Test

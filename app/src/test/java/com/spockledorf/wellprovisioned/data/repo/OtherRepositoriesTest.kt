@@ -75,6 +75,28 @@ class OtherRepositoriesTest : RepositoryTest() {
     }
 
     @Test
+    fun addEntriesFillsOnlyEmptySlotsAndCanBeUndone() = runTest {
+        RoomRecipeRepository(db, clock).saveRecipe(Recipe(id = "tacos", name = "Tacos"))
+        plan.setEntry(MealPlanEntry(date = day, slot = MealSlot.DINNER, type = MealEntryType.EAT_OUT)).getOrThrow()
+        now = 7_000L
+        val added = plan.addEntries(
+            listOf(
+                MealPlanEntry(date = day, slot = MealSlot.DINNER, type = MealEntryType.RECIPE, recipeId = "tacos"),
+                MealPlanEntry(date = day, slot = MealSlot.LUNCH, type = MealEntryType.RECIPE, recipeId = "tacos"),
+                MealPlanEntry(date = day, slot = MealSlot.BREAKFAST, type = MealEntryType.RECIPE, recipeId = "gone"),
+                MealPlanEntry(date = day.plusDays(1), slot = MealSlot.LUNCH, type = MealEntryType.LEFTOVERS),
+            ),
+        )
+        assertEquals(listOf(MealSlot.LUNCH, MealSlot.LUNCH), added.map { it.slot })
+        assertEquals(7_000L, added.first().createdAt)
+        assertEquals(3, plan.entries(day, day.plusDays(1)).size)
+        assertEquals(MealEntryType.EAT_OUT, plan.entries(day, day).single { it.slot == MealSlot.DINNER }.type)
+
+        plan.deleteEntries(added.map { it.id })
+        assertEquals(listOf(MealSlot.DINNER), plan.entries(day, day.plusDays(1)).map { it.slot })
+    }
+
+    @Test
     fun noteTextIsTrimmedAndServingsOnlyApplyToRecipes() = runTest {
         plan.setEntry(MealPlanEntry(date = day, slot = MealSlot.LUNCH, type = MealEntryType.NOTE, text = " Chicken salad ", servingsOverride = 4)).getOrThrow()
         val entry = plan.entries(day, day).single()

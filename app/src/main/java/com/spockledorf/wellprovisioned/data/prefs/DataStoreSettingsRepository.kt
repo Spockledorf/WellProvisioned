@@ -11,6 +11,7 @@ import com.spockledorf.wellprovisioned.domain.model.AppSettings
 import com.spockledorf.wellprovisioned.domain.model.MealSlot
 import com.spockledorf.wellprovisioned.domain.model.ThemeMode
 import com.spockledorf.wellprovisioned.domain.model.UnitPreference
+import com.spockledorf.wellprovisioned.domain.plan.WeekStart
 import com.spockledorf.wellprovisioned.domain.repository.SettingsRepository
 import java.io.IOException
 import java.time.DayOfWeek
@@ -30,8 +31,13 @@ public class DataStoreSettingsRepository @Inject constructor(
         .map { it.toSettings() }
         .distinctUntilChanged()
 
-    override suspend fun setWeekStartDay(day: DayOfWeek) {
-        dataStore.edit { it[WEEK_START] = day.name }
+    /** Stored as "TODAY" or a day name such as "MONDAY". */
+    override suspend fun setWeekStart(weekStart: WeekStart) {
+        val stored = when (weekStart) {
+            WeekStart.Today -> TODAY
+            is WeekStart.On -> weekStart.day.name
+        }
+        dataStore.edit { it[WEEK_START] = stored }
     }
 
     /** An empty set would hide the whole plan, so it resets to the default slots. */
@@ -55,7 +61,9 @@ public class DataStoreSettingsRepository @Inject constructor(
     private fun Preferences.toSettings(): AppSettings {
         val defaults = AppSettings()
         return AppSettings(
-            weekStartDay = enumOrNull<DayOfWeek>(this[WEEK_START]) ?: defaults.weekStartDay,
+            weekStart = this[WEEK_START].let { stored ->
+                if (stored == TODAY) WeekStart.Today else enumOrNull<DayOfWeek>(stored)?.let(WeekStart::On)
+            } ?: defaults.weekStart,
             visibleSlots = this[VISIBLE_SLOTS]
                 ?.mapNotNullTo(LinkedHashSet()) { enumOrNull<MealSlot>(it) }
                 ?.takeIf { it.isNotEmpty() }
@@ -71,6 +79,7 @@ public class DataStoreSettingsRepository @Inject constructor(
 
     internal companion object {
         val WEEK_START = stringPreferencesKey("week_start_day")
+        const val TODAY = "TODAY"
         val VISIBLE_SLOTS = stringSetPreferencesKey("visible_slots")
         val UNIT_PREFERENCE = stringPreferencesKey("unit_preference")
         val THEME_MODE = stringPreferencesKey("theme_mode")

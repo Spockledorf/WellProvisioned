@@ -18,4 +18,13 @@ public interface MealPlanRepository {
     public suspend fun setEntry(entry: MealPlanEntry): Result<Unit>
 
     public suspend fun clearSlot(date: LocalDate, slot: MealSlot)
+
+    /**
+     * Adds [entries] in one transaction, only into empty slots; RECIPE entries whose recipe no
+     * longer exists are skipped. Returns the entries actually added.
+     */
+    public suspend fun addEntries(entries: List<MealPlanEntry>): List<MealPlanEntry>
+
+    /** Removes entries by id, for example to undo [addEntries]. */
+    public suspend fun deleteEntries(ids: Collection<String>)
 }
