@@ -4,6 +4,7 @@ import com.spockledorf.wellprovisioned.data.db.entity.AisleEntity
 import com.spockledorf.wellprovisioned.data.db.entity.CategoryEntity
 import com.spockledorf.wellprovisioned.data.db.entity.IngredientEntity
 import com.spockledorf.wellprovisioned.data.db.entity.MealPlanEntryEntity
+import com.spockledorf.wellprovisioned.data.db.entity.PantryItemEntity
 import com.spockledorf.wellprovisioned.data.db.entity.RecipeEntity
 import com.spockledorf.wellprovisioned.data.db.entity.RecipeIngredientEntity
 import com.spockledorf.wellprovisioned.data.db.entity.RecipeTagCrossRef
@@ -41,6 +42,8 @@ internal data class BackupFile(
     val mealPlanEntries: List<BackupPlanEntry> = emptyList(),
     val shoppingLists: List<BackupShoppingList> = emptyList(),
     val shoppingItems: List<BackupShoppingItem> = emptyList(),
+    /** Since backup schemaVersion 2 (M7); absent in version 1 files. */
+    val pantryItems: List<BackupPantryItem> = emptyList(),
 )
 
 /** Settings as stored: week start "TODAY" or a day name; enums by name. */
@@ -234,6 +237,27 @@ internal data class BackupShoppingItem(
         fun of(e: ShoppingItemEntity) = BackupShoppingItem(
             e.id, e.listId, e.key, e.ingredientId, e.displayName, e.aisleId, e.linesJson, e.hasUnspecifiedAmount,
             e.status, e.isManual, e.sourceRecipeIdsJson, e.createdAt, e.updatedAt,
+        )
+    }
+}
+
+@Serializable
+internal data class BackupPantryItem(
+    val id: String,
+    val key: String,
+    val displayName: String,
+    val ingredientId: String? = null,
+    val aisleId: String? = null,
+    val quantity: Double? = null,
+    val unitId: String? = null,
+    val alwaysHave: Boolean = false,
+    val updatedAt: Long,
+) {
+    fun toEntity() = PantryItemEntity(id, key, displayName, ingredientId, aisleId, quantity, unitId, alwaysHave, updatedAt)
+
+    companion object {
+        fun of(e: PantryItemEntity) = BackupPantryItem(
+            e.id, e.key, e.displayName, e.ingredientId, e.aisleId, e.quantity, e.unitId, e.alwaysHave, e.updatedAt,
         )
     }
 }

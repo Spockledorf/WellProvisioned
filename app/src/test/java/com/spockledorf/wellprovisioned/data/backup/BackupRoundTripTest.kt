@@ -17,6 +17,7 @@ import com.spockledorf.wellprovisioned.data.shopping.ShoppingListGenerator
 import com.spockledorf.wellprovisioned.domain.model.MealEntryType
 import com.spockledorf.wellprovisioned.domain.model.MealPlanEntry
 import com.spockledorf.wellprovisioned.domain.model.MealSlot
+import com.spockledorf.wellprovisioned.domain.model.PantryItem
 import com.spockledorf.wellprovisioned.domain.model.Recipe
 import com.spockledorf.wellprovisioned.domain.model.ShoppingStatus
 import com.spockledorf.wellprovisioned.domain.model.ThemeMode
@@ -30,6 +31,10 @@ import java.time.LocalDate
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.jsonObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -78,6 +83,9 @@ class BackupRoundTripTest : DatabaseTest() {
         val listId = shopping.observeCurrentList().first()!!.id
         shopping.setStatus(shopping.items(listId).first().id, ShoppingStatus.BOUGHT)
         shopping.addManualItem(listId, "Paper towels").getOrThrow()
+        val pantry = RoomPantryRepository(db, reference, clock)
+        pantry.save(PantryItem(id = "p1", key = "", displayName = "All-purpose flour", quantity = 1.5, unit = reference.unitCatalog().byId("cup"))).getOrThrow()
+        pantry.save(PantryItem(id = "p2", key = "", displayName = "Salt", alwaysHave = true)).getOrThrow()
         settings.setWeekStart(WeekStart.On(DayOfWeek.SUNDAY))
         settings.setVisibleSlots(setOf(MealSlot.LUNCH, MealSlot.DINNER))
         settings.setUnitPreference(UnitPreference.METRIC)
@@ -88,6 +96,7 @@ class BackupRoundTripTest : DatabaseTest() {
         listOf(
             dao.categories(), dao.aisles(), dao.units(), dao.tags(), dao.ingredients(), dao.recipes(),
             dao.recipeTags(), dao.recipeIngredients(), dao.mealPlanEntries(), dao.shoppingLists(), dao.shoppingItems(),
+            dao.pantryItems(),
         )
     }
 
@@ -122,6 +131,32 @@ class BackupRoundTripTest : DatabaseTest() {
         RoomRecipeRepository(db, clock).saveRecipe(Recipe(id = "", name = "Added later")).getOrThrow()
         backup.import(json).getOrThrow()
         assertEquals(before, snapshot())
+    }
+
+    @Test
+    fun aVersion1FileWithoutAPantryStillRestores() = runTest {
+        val backup = backup()
+        fillEverything()
+        val before = snapshot()
+        // A file from before M7: schemaVersion 1 and no pantryItems.
+        val version1 = Json.parseToJsonElement(backup.export()).jsonObject.let { file ->
+            JsonObject(file - "pantryItems" + ("schemaVersion" to JsonPrimitive(1)))
+        }.toString()
+
+        backup.import(version1).getOrThrow()
+
+        assertEquals(before.dropLast(1), snapshot().dropLast(1))
+        assertTrue(db.backupDao().pantryItems().isEmpty())
+    }
+
+    @Test
+    fun aPantryItemWithAMissingUnitIsDamaged() = runTest {
+        val backup = backup()
+        fillEverything()
+        val good = backup.export()
+        val damaged = good.replaceFirst("\"unitId\": \"cup\",\n            \"alwaysHave\"", "\"unitId\": \"no-such-unit\",\n            \"alwaysHave\"")
+        assertTrue("the edit must hit the pantry item", damaged != good)
+        assertEquals(BackupException.Reason.DAMAGED, (backup.import(damaged).exceptionOrNull() as BackupException).reason)
     }
 
     @Test

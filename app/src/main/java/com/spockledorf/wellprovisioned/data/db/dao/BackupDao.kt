@@ -7,6 +7,7 @@ import com.spockledorf.wellprovisioned.data.db.entity.AisleEntity
 import com.spockledorf.wellprovisioned.data.db.entity.CategoryEntity
 import com.spockledorf.wellprovisioned.data.db.entity.IngredientEntity
 import com.spockledorf.wellprovisioned.data.db.entity.MealPlanEntryEntity
+import com.spockledorf.wellprovisioned.data.db.entity.PantryItemEntity
 import com.spockledorf.wellprovisioned.data.db.entity.RecipeEntity
 import com.spockledorf.wellprovisioned.data.db.entity.RecipeIngredientEntity
 import com.spockledorf.wellprovisioned.data.db.entity.RecipeTagCrossRef
@@ -29,8 +30,10 @@ public interface BackupDao {
     @Query("SELECT * FROM meal_plan_entries ORDER BY id") public suspend fun mealPlanEntries(): List<MealPlanEntryEntity>
     @Query("SELECT * FROM shopping_lists ORDER BY id") public suspend fun shoppingLists(): List<ShoppingListEntity>
     @Query("SELECT * FROM shopping_items ORDER BY id") public suspend fun shoppingItems(): List<ShoppingItemEntity>
+    @Query("SELECT * FROM pantry_items ORDER BY id") public suspend fun pantryItems(): List<PantryItemEntity>
 
     // Children first, so foreign keys never block a delete.
+    @Query("DELETE FROM pantry_items") public suspend fun deletePantryItems()
     @Query("DELETE FROM shopping_items") public suspend fun deleteShoppingItems()
     @Query("DELETE FROM shopping_lists") public suspend fun deleteShoppingLists()
     @Query("DELETE FROM meal_plan_entries") public suspend fun deleteMealPlanEntries()
@@ -54,6 +57,7 @@ public interface BackupDao {
     @Insert public suspend fun insertMealPlanEntries(rows: List<MealPlanEntryEntity>)
     @Insert public suspend fun insertShoppingLists(rows: List<ShoppingListEntity>)
     @Insert public suspend fun insertShoppingItems(rows: List<ShoppingItemEntity>)
+    @Insert public suspend fun insertPantryItems(rows: List<PantryItemEntity>)
 
     @Query("UPDATE meal_plan_entries SET leftoversFromEntryId = :fromId WHERE id = :id")
     public suspend fun setLeftoversFrom(id: String, fromId: String)

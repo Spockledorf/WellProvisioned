@@ -62,6 +62,7 @@ public class BackupManager @Inject constructor(
                 mealPlanEntries = dao.mealPlanEntries().map(BackupPlanEntry::of),
                 shoppingLists = dao.shoppingLists().map(BackupShoppingList::of),
                 shoppingItems = dao.shoppingItems().map(BackupShoppingItem::of),
+                pantryItems = dao.pantryItems().map(BackupPantryItem::of),
             )
         }
         return json.encodeToString(BackupFile.serializer(), file)
@@ -91,6 +92,7 @@ public class BackupManager @Inject constructor(
                 entries.forEach { e -> e.leftoversFromEntryId?.let { dao.setLeftoversFrom(e.id, it) } }
                 dao.insertShoppingLists(file.shoppingLists.map { it.toEntity() })
                 dao.insertShoppingItems(file.shoppingItems.map { it.toEntity() })
+                dao.insertPantryItems(file.pantryItems.map { it.toEntity() })
             }
             restoreSettings(file.settings)
             Result.success(RestoreSummary(file.recipes.size, file.mealPlanEntries.size, file.shoppingItems.size))
@@ -138,12 +140,15 @@ public class BackupManager @Inject constructor(
             recipeIngredients.all { it.recipeId in recipeIds && it.ingredientId in ingredientIds && ok(it.unitId, unitIds) } &&
             mealPlanEntries.all { ok(it.recipeId, recipeIds) && ok(it.leftoversFromEntryId, entryIds) && parses(it.date) } &&
             shoppingLists.all { parses(it.startDate) && parses(it.endDate) } &&
-            shoppingItems.all { it.listId in listIds && ok(it.ingredientId, ingredientIds) && ok(it.aisleId, aisleIds) }
+            shoppingItems.all { it.listId in listIds && ok(it.ingredientId, ingredientIds) && ok(it.aisleId, aisleIds) } &&
+            unique(pantryItems) { it.id } && unique(pantryItems) { it.key } &&
+            pantryItems.all { ok(it.ingredientId, ingredientIds) && ok(it.aisleId, aisleIds) && ok(it.unitId, unitIds) }
     }
 
     private fun parses(date: String) = runCatching { LocalDate.parse(date) }.isSuccess
 
     private suspend fun clearAll() {
+        dao.deletePantryItems()
         dao.deleteShoppingItems()
         dao.deleteShoppingLists()
         dao.deleteMealPlanEntries()
@@ -184,7 +189,8 @@ public class BackupManager @Inject constructor(
         public const val FORMAT: String = "well-provisioned-backup"
 
         /** Version of the file format (not the database). Older files stay readable. */
-        public const val SCHEMA_VERSION: Int = 1
+        /** 2 since M7 (pantry). Older files restore; newer ones are refused. */
+        public const val SCHEMA_VERSION: Int = 2
         private const val TODAY = "TODAY"
 
         private val json = Json {
