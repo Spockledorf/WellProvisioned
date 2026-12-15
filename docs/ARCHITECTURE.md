@@ -87,7 +87,8 @@ Nested: `RecipeDetail(id)`, `RecipeEditor(id?)`, `SlotEditor(date, slot)`, `Sett
 - Android Studio's bundled JDK is fine. Do not require a separate JDK install.
 - From PowerShell: `.\gradlew.bat assembleDebug testDebugUnitTest lint`
 - From Git Bash: `./gradlew assembleDebug testDebugUnitTest lint`
-- Instrumented tests (`connectedDebugAndroidTest`) need an emulator or device; run them only when asked, and say so if skipped.
+- Compose UI tests and Hilt tests run on Robolectric in `src/test`, so `testDebugUnitTest` (and CI) runs them. They use the debug-only `HiltTestActivity` and `TestInstallIn` modules that swap in an in-memory database and a fresh DataStore file.
+- Instrumented tests (`connectedDebugAndroidTest`) need an emulator or device; run them only when asked, and say so if skipped. Only the Room migration test lives there (it reads exported schemas as androidTest assets).
 
 ## CI
 

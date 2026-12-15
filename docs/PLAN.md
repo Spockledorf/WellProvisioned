@@ -109,10 +109,11 @@ Work in order. Each milestone ends with a green build, passing tests, and a shor
 - Notes: the seed/ folder ships as app assets (no copies). The sample-data loader exists; the first-run "load sample data" choice is UI work for a later milestone. The instrumented migration test compiles but needs a device to run.
 
 ### M3: Recipes
-- [ ] Recipe list with search and filters
-- [ ] Recipe detail
-- [ ] Recipe editor with validation (name required, amounts parse, at least one ingredient to be "complete")
-- [ ] Duplicate and delete (with undo)
+- [x] Recipe list with search and filters
+- [x] Recipe detail
+- [x] Recipe editor with validation (name required, amounts parse, at least one ingredient to be "complete")
+- [x] Duplicate and delete (with undo)
+- Notes: the detail screen's "Add to plan" and "Add ingredients to shopping list" actions come with M4 and M5, which build those screens. Rows reorder with up/down buttons (accessible, no drag yet). The done-when is covered by `RecipeFlowTest`, which enters the recipe through the real UI.
 - **Done when:** a user can enter the Spinach Feta Pizza recipe by hand and see it in the list and detail views.
 
 ### M4: Weekly plan
