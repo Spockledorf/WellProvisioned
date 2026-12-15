@@ -86,11 +86,11 @@ Bottom navigation with three destinations. Settings is reached from the top-bar 
 Work in order. Each milestone ends with a green build, passing tests, and a short demo note in the PR or commit message.
 
 ### M0: Project foundation
-- [ ] Android Studio Compose project exists (package `com.spockledorf.wellprovisioned`, min SDK 26)
-- [ ] Gradle version catalog, Kotlin, Compose, Material 3, Hilt, Room, Navigation Compose, kotlinx-serialization, DataStore
-- [ ] App theme, bottom-nav shell with three empty destinations
-- [ ] `.gitignore`, git repository, GitHub repository (ask the user before creating)
-- [ ] GitHub Actions: assemble, unit tests, lint on every push
+- [x] Android Studio Compose project exists (package `com.spockledorf.wellprovisioned`, min SDK 26)
+- [x] Gradle version catalog, Kotlin, Compose, Material 3, Hilt, Room, Navigation Compose, kotlinx-serialization, DataStore (AGP 9.5.3, Gradle 9.9.4, Kotlin 2.4.21: Hilt 2.61 cannot read Kotlin 2.5 metadata yet)
+- [x] App theme, bottom-nav shell with three empty destinations
+- [ ] `.gitignore`, git repository, GitHub repository (ask the user before creating). `.gitignore` and the local repository are done; `Spockledorf/WellProvisioned` exists on GitHub, but no remote is added and nothing is pushed yet
+- [ ] GitHub Actions: assemble, unit tests, lint on every push. The workflow is in `.github/workflows/ci.yml`; tick this after its first green run on GitHub
 - **Done when:** `./gradlew assembleDebug testDebugUnitTest lint` passes and the app launches to the three-tab shell.
 
 ### M1: Domain core (pure Kotlin, test first)
