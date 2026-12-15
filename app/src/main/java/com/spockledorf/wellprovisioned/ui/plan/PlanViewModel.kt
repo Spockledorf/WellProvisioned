@@ -33,7 +33,8 @@ import kotlinx.coroutines.launch
 
 /** What a filled slot shows. */
 public sealed interface SlotContent {
-    public data class Recipe(val name: String) : SlotContent
+    /** [servings] when planned for other than the recipe's own (M9). */
+    public data class Recipe(val name: String, val servings: Int? = null) : SlotContent
 
     /** A RECIPE entry whose recipe is gone (should be rare: deleting converts to a note). */
     public data object MissingRecipe : SlotContent
@@ -82,7 +83,9 @@ internal fun describe(
     recipeNames: Map<String, String>,
     entriesById: Map<String, MealPlanEntry>,
 ): SlotContent = when (entry.type) {
-    MealEntryType.RECIPE -> entry.recipeId?.let(recipeNames::get)?.let(SlotContent::Recipe) ?: SlotContent.MissingRecipe
+    MealEntryType.RECIPE -> entry.recipeId?.let(recipeNames::get)
+        ?.let { SlotContent.Recipe(it, entry.servingsOverride?.takeIf { s -> s > 0 }) }
+        ?: SlotContent.MissingRecipe
     MealEntryType.NOTE -> SlotContent.Note(entry.text.orEmpty())
     MealEntryType.LEFTOVERS -> SlotContent.Leftovers(
         entry.leftoversFromEntryId?.let(entriesById::get)?.recipeId?.let(recipeNames::get),

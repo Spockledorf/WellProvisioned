@@ -340,4 +340,14 @@
     <string name="settings_units">Units</string>
     <string name="settings_units_us">US customary (cups, oz, lb)</string>
     <string name="settings_units_metric">Metric (ml, g, kg)</string>
+
+    <!-- Plan: servings and cooking from a slot (M9) -->
+    <string name="slot_servings">Servings: %1$d</string>
+    <string name="slot_servings_recipe">The recipe makes %1$d; the list scales to match</string>
+    <string name="slot_servings_unknown">The recipe doesn\'t say how many it serves, so it isn\'t scaled.</string>
+    <plurals name="plan_recipe_servings">
+        <item quantity="one">%1$s · %2$d serving</item>
+        <item quantity="other">%1$s · %2$d servings</item>
+    </plurals>
+    <string name="cook_mode_start">Cook</string>
 </resources>

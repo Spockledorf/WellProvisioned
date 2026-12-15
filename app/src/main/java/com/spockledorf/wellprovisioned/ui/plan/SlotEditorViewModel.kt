@@ -4,6 +4,7 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.navigation.toRoute
+import com.spockledorf.wellprovisioned.data.pantry.PantryCook
 import com.spockledorf.wellprovisioned.domain.model.MealEntryType
 import com.spockledorf.wellprovisioned.domain.model.MealPlanEntry
 import com.spockledorf.wellprovisioned.domain.model.MealSlot
@@ -15,6 +16,7 @@ import com.spockledorf.wellprovisioned.domain.recipes.filterBy
 import com.spockledorf.wellprovisioned.domain.repository.MealPlanRepository
 import com.spockledorf.wellprovisioned.domain.repository.RecipeRepository
 import com.spockledorf.wellprovisioned.ui.navigation.SlotEditorRoute
+import com.spockledorf.wellprovisioned.ui.recipes.CookSession
 import dagger.hilt.android.lifecycle.HiltViewModel
 import java.time.LocalDate
 import javax.inject.Inject
@@ -43,6 +45,17 @@ public data class SlotDraft(
     val showNoteError: Boolean = false,
 )
 
+/**
+ * The recipe already planned in this slot (M9). [servings] is what is planned: the override, or
+ * the recipe's own; null when the recipe does not say.
+ */
+public data class PlannedMeal(
+    val recipeId: String,
+    val name: String,
+    val recipeServings: Int?,
+    val servings: Int?,
+)
+
 public data class SlotEditorUiState(
     val isLoading: Boolean = true,
     val date: LocalDate,
@@ -54,6 +67,7 @@ public data class SlotEditorUiState(
     val leftoverOptions: List<LeftoverOption> = emptyList(),
     /** Whether the slot already has an entry (so Clear makes sense). */
     val isFilled: Boolean = false,
+    val planned: PlannedMeal? = null,
 )
 
 public sealed interface SlotEditorEvent {
@@ -66,8 +80,12 @@ public sealed interface SlotEditorEvent {
 public class SlotEditorViewModel @Inject constructor(
     savedStateHandle: SavedStateHandle,
     private val plan: MealPlanRepository,
-    recipes: RecipeRepository,
+    private val recipes: RecipeRepository,
+    cook: PantryCook,
 ) : ViewModel() {
+
+    /** "Cooked it: update pantry" for the planned recipe (M9). */
+    public val cooking: CookSession = CookSession(cook, viewModelScope)
 
     private val route = savedStateHandle.toRoute<SlotEditorRoute>()
     public val date: LocalDate = LocalDate.ofEpochDay(route.epochDay)
@@ -75,13 +93,14 @@ public class SlotEditorViewModel @Inject constructor(
 
     private val draft = MutableStateFlow(SlotDraft())
     private val loaded = MutableStateFlow<Loaded?>(null)
+    private val planned = MutableStateFlow<PlannedMeal?>(null)
     private val events = Channel<SlotEditorEvent>(Channel.BUFFERED)
     private var existing: MealPlanEntry? = null
 
     public val eventFlow: Flow<SlotEditorEvent> = events.receiveAsFlow()
 
     public val uiState: StateFlow<SlotEditorUiState> =
-        combine(draft, loaded, recipes.observeRecipeSummaries()) { draft, loaded, summaries ->
+        combine(draft, loaded, recipes.observeRecipeSummaries(), planned) { draft, loaded, summaries, meal ->
             val names = summaries.associate { it.id to it.name }
             SlotEditorUiState(
                 isLoading = loaded == null,
@@ -95,6 +114,7 @@ public class SlotEditorViewModel @Inject constructor(
                     entry.recipeId?.let(names::get)?.let { LeftoverOption(entry.id, entry.date, entry.slot, it) }
                 },
                 isFilled = loaded?.existing != null,
+                planned = meal,
             )
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), SlotEditorUiState(date = date, slot = slot))
 
@@ -104,8 +124,36 @@ public class SlotEditorViewModel @Inject constructor(
             val current = nearby.firstOrNull { it.date == date && it.slot == slot }
             existing = current
             if (current != null) draft.value = current.toDraft()
+            planned.value = current?.toPlanned()
             loaded.value = Loaded(current, leftoverSources(nearby, date, slot))
         }
+    }
+
+    /** Changes the planned servings straight away; the shopping list scales with them. */
+    public fun changeServings(delta: Int) {
+        val meal = planned.value ?: return
+        val entry = existing ?: return
+        val current = meal.servings ?: return
+        val servings = (current + delta).coerceIn(1, MAX_SERVINGS)
+        if (servings == current) return
+        val updated = entry.copy(servingsOverride = servings.takeIf { it != meal.recipeServings })
+        existing = updated
+        planned.value = meal.copy(servings = servings)
+        viewModelScope.launch {
+            plan.setEntry(updated).onFailure { events.send(SlotEditorEvent.SaveFailed) }
+        }
+    }
+
+    public fun startCooked() {
+        val meal = planned.value ?: return
+        cooking.start(meal.recipeId, meal.servings)
+    }
+
+    private suspend fun MealPlanEntry.toPlanned(): PlannedMeal? {
+        if (type != MealEntryType.RECIPE) return null
+        val recipe = recipeId?.let { recipes.getRecipe(it) } ?: return null
+        val own = recipe.servings?.takeIf { it > 0 }
+        return PlannedMeal(recipe.id, recipe.name, own, servingsOverride?.takeIf { it > 0 } ?: own)
     }
 
     public fun onTypeChange(type: MealEntryType) {
@@ -173,5 +221,6 @@ public class SlotEditorViewModel @Inject constructor(
         /** Leftovers usually come from the last few days; two weeks is plenty. */
         const val LEFTOVER_LOOKBACK_DAYS = 14L
         const val STOP_TIMEOUT_MS = 5_000L
+        const val MAX_SERVINGS = 99
     }
 }

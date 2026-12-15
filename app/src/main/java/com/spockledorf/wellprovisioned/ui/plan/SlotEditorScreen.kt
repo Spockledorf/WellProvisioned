@@ -15,17 +15,21 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
@@ -42,6 +46,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.selected
@@ -56,6 +61,7 @@ import com.spockledorf.wellprovisioned.R
 import com.spockledorf.wellprovisioned.domain.model.MealEntryType
 import com.spockledorf.wellprovisioned.domain.model.MealSlot
 import com.spockledorf.wellprovisioned.domain.model.RecipeSummary
+import com.spockledorf.wellprovisioned.ui.recipes.CookedItHost
 import com.spockledorf.wellprovisioned.ui.theme.WellProvisionedTheme
 import java.time.LocalDate
 
@@ -73,6 +79,8 @@ public object SlotEditorTags {
 public fun SlotEditorScreen(
     onClose: () -> Unit,
     onClear: (LocalDate, MealSlot) -> Unit,
+    /** Opens cook mode for a recipe and servings (M9); null hides the button. */
+    onCook: ((String, Int?) -> Unit)? = null,
     viewModel: SlotEditorViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -86,10 +94,15 @@ public fun SlotEditorScreen(
             }
         }
     }
+    CookedItHost(viewModel.cooking, snackbarHostState)
     SlotEditorContent(
         state = state,
         snackbarHostState = snackbarHostState,
         actions = SlotEditorActions(
+            onFewer = { viewModel.changeServings(-1) },
+            onMore = { viewModel.changeServings(1) },
+            onCook = onCook?.let { open -> { state.planned?.let { open(it.recipeId, it.servings) } } },
+            onCooked = viewModel::startCooked,
             onClose = onClose,
             onSave = viewModel::save,
             onClear = { onClear(viewModel.date, viewModel.slot) },
@@ -113,6 +126,10 @@ public data class SlotEditorActions(
     val onNoteChange: (String) -> Unit = {},
     val onEatOutChange: (String) -> Unit = {},
     val onLeftoversFromChange: (String?) -> Unit = {},
+    val onFewer: () -> Unit = {},
+    val onMore: () -> Unit = {},
+    val onCook: (() -> Unit)? = null,
+    val onCooked: () -> Unit = {},
 )
 
 private fun MealEntryType.labelRes(): Int = when (this) {
@@ -171,6 +188,7 @@ public fun SlotEditorContent(
                 .testTag(SlotEditorTags.LIST),
             contentPadding = PaddingValues(bottom = 24.dp),
         ) {
+            state.planned?.let { meal -> item(key = "planned") { PlannedMealCard(meal, actions) } }
             item(key = "types") {
                 FlowRow(
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
@@ -279,6 +297,53 @@ public fun SlotEditorContent(
                             onClick = { actions.onLeftoversFromChange(option.entryId) },
                         )
                     }
+                }
+            }
+        }
+    }
+}
+
+/** The recipe in this slot: its servings, cook mode and "Cooked it" (M9). */
+@Composable
+private fun PlannedMealCard(meal: PlannedMeal, actions: SlotEditorActions) {
+    OutlinedCard(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(meal.name, style = MaterialTheme.typography.titleMedium)
+            val servings = meal.servings
+            if (servings != null) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text(stringResource(R.string.slot_servings, servings), style = MaterialTheme.typography.bodyLarge)
+                        meal.recipeServings?.takeIf { it != servings }?.let {
+                            Text(
+                                stringResource(R.string.slot_servings_recipe, it),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+                    IconButton(onClick = actions.onFewer, enabled = servings > 1) {
+                        Icon(painterResource(R.drawable.ic_remove), contentDescription = stringResource(R.string.cook_fewer))
+                    }
+                    IconButton(onClick = actions.onMore) {
+                        Icon(Icons.Filled.Add, contentDescription = stringResource(R.string.cook_more))
+                    }
+                }
+            } else {
+                Text(
+                    stringResource(R.string.slot_servings_unknown),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                actions.onCook?.let { cook ->
+                    Button(onClick = cook, modifier = Modifier.heightIn(min = 48.dp)) {
+                        Text(stringResource(R.string.cook_mode_start))
+                    }
+                }
+                OutlinedButton(onClick = actions.onCooked, modifier = Modifier.heightIn(min = 48.dp)) {
+                    Text(stringResource(R.string.recipe_cooked_it))
                 }
             }
         }

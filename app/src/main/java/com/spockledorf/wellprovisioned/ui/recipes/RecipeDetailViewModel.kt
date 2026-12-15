@@ -57,28 +57,6 @@ public sealed interface RecipeDetailUiState {
     ) : RecipeDetailUiState
 }
 
-/** One pantry item in the "Cooked it" dialog. Amounts are formatted; null when there is none. */
-public data class CookRow(
-    val id: String,
-    val name: String,
-    val used: String?,
-    val left: String?,
-    val kind: PantryUseKind,
-)
-
-/** The "Cooked it: update pantry" dialog. [servings] is null when the recipe does not say. */
-public data class CookUiState(
-    val servings: Int?,
-    val isLoading: Boolean = true,
-    val rows: List<CookRow> = emptyList(),
-    val selected: Set<String> = emptySet(),
-)
-
-public sealed interface RecipeDetailEvent {
-    public data class PantryUpdated(val count: Int) : RecipeDetailEvent
-    public data object CookFailed : RecipeDetailEvent
-}
-
 @HiltViewModel
 public class RecipeDetailViewModel @Inject constructor(
     private val recipes: RecipeRepository,
@@ -116,102 +94,16 @@ public class RecipeDetailViewModel @Inject constructor(
         .catch { emit(RecipeDetailUiState.Failed) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(RecipeListViewModel.STOP_TIMEOUT_MS), RecipeDetailUiState.Loading)
 
-    private val cookState = MutableStateFlow<CookUiState?>(null)
-
-    /** The "Cooked it" dialog, or null when it is closed. */
-    public val cookUiState: StateFlow<CookUiState?> = cookState.asStateFlow()
-
-    private val events = Channel<RecipeDetailEvent>(Channel.BUFFERED)
-    public val eventFlow: Flow<RecipeDetailEvent> = events.receiveAsFlow()
-
-    private var uses: List<PantryUse> = emptyList()
-    private var previewJob: Job? = null
-    private var lastUsed: PantryCook.Used? = null
+    /** "Cooked it: update pantry" (M7). */
+    public val cooking: CookSession = CookSession(cook, viewModelScope)
 
     public fun startCooking() {
         val loaded = uiState.value as? RecipeDetailUiState.Loaded ?: return
-        val servings = loaded.recipe.servings?.takeIf { it > 0 }
-        cookState.value = CookUiState(servings)
-        loadUses(servings)
+        cooking.start(recipeId, loaded.recipe.servings)
     }
-
-    public fun changeServings(delta: Int) {
-        val current = cookState.value?.servings ?: return
-        val servings = (current + delta).coerceIn(1, MAX_SERVINGS)
-        if (servings == current) return
-        cookState.update { it?.copy(servings = servings, isLoading = true) }
-        loadUses(servings)
-    }
-
-    public fun toggleCookRow(id: String) {
-        cookState.update { state ->
-            state?.copy(selected = if (id in state.selected) state.selected - id else state.selected + id)
-        }
-    }
-
-    public fun cancelCooking() {
-        previewJob?.cancel()
-        cookState.value = null
-    }
-
-    public fun confirmCooking() {
-        val state = cookState.value ?: return
-        val chosen = uses.filter { it.before.id in state.selected }
-        cancelCooking()
-        if (chosen.isEmpty()) return
-        viewModelScope.launch {
-            cook.apply(chosen)
-                .onSuccess {
-                    lastUsed = it
-                    events.send(RecipeDetailEvent.PantryUpdated(it.count))
-                }
-                .onFailure { events.send(RecipeDetailEvent.CookFailed) }
-        }
-    }
-
-    public fun undoCooking() {
-        val used = lastUsed ?: return
-        lastUsed = null
-        viewModelScope.launch { runCatching { cook.undo(used) } }
-    }
-
-    private fun loadUses(servings: Int?) {
-        previewJob?.cancel()
-        previewJob = viewModelScope.launch {
-            cook.preview(recipeId, servings)
-                .onSuccess { found ->
-                    uses = found
-                    cookState.update { state ->
-                        state?.copy(
-                            isLoading = false,
-                            rows = found.map { it.toRow() },
-                            selected = found.filter { it.selectedByDefault }.map { it.before.id }.toSet(),
-                        )
-                    }
-                }
-                .onFailure { error ->
-                    // A newer servings count cancelled this lookup: not a failure.
-                    if (error is CancellationException) throw error
-                    cookState.value = null
-                    events.send(RecipeDetailEvent.CookFailed)
-                }
-        }
-    }
-
-    private fun PantryUse.toRow() = CookRow(
-        id = before.id,
-        name = before.displayName,
-        used = used?.let(QuantityFormatter::format),
-        left = after?.amount()?.let(QuantityFormatter::format),
-        kind = kind,
-    )
 
     public fun toggleFavorite() {
         val loaded = uiState.value as? RecipeDetailUiState.Loaded ?: return
         viewModelScope.launch { recipes.setFavorite(recipeId, !loaded.recipe.isFavorite) }
-    }
-
-    private companion object {
-        const val MAX_SERVINGS = 99
     }
 }

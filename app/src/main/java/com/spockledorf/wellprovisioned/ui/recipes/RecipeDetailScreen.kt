@@ -69,38 +69,9 @@ public fun RecipeDetailScreen(
     viewModel: RecipeDetailViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
-    val cook by viewModel.cookUiState.collectAsStateWithLifecycle()
     val resources = LocalResources.current
     val snackbarHostState = remember { SnackbarHostState() }
-
-    LaunchedEffect(viewModel) {
-        viewModel.eventFlow.collect { event ->
-            when (event) {
-                is RecipeDetailEvent.PantryUpdated -> {
-                    val result = snackbarHostState.showSnackbar(
-                        resources.getQuantityString(R.plurals.cook_updated, event.count, event.count),
-                        actionLabel = resources.getString(R.string.action_undo),
-                        duration = SnackbarDuration.Long,
-                    )
-                    if (result == SnackbarResult.ActionPerformed) viewModel.undoCooking()
-                }
-                RecipeDetailEvent.CookFailed -> snackbarHostState.showSnackbar(resources.getString(R.string.cook_failed))
-            }
-        }
-    }
-
-    cook?.let { cookState ->
-        CookedItDialog(
-            state = cookState,
-            actions = CookActions(
-                onFewer = { viewModel.changeServings(-1) },
-                onMore = { viewModel.changeServings(1) },
-                onToggle = viewModel::toggleCookRow,
-                onConfirm = viewModel::confirmCooking,
-                onCancel = viewModel::cancelCooking,
-            ),
-        )
-    }
+    CookedItHost(viewModel.cooking, snackbarHostState)
 
     RecipeDetailContent(
         state = state,

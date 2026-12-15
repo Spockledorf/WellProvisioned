@@ -5,6 +5,7 @@ import androidx.annotation.StringRes
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import com.spockledorf.wellprovisioned.R
 import com.spockledorf.wellprovisioned.domain.model.MealSlot
@@ -44,7 +45,7 @@ internal const val MONTH_DAY = "MMMd"
 @Composable
 @ReadOnlyComposable
 internal fun contentText(content: SlotContent): String = when (content) {
-    is SlotContent.Recipe -> content.name
+    is SlotContent.Recipe -> content.servings?.let { pluralStringResource(R.plurals.plan_recipe_servings, it, content.name, it) } ?: content.name
     SlotContent.MissingRecipe -> stringResource(R.string.plan_missing_recipe)
     is SlotContent.Note -> content.text
     is SlotContent.Leftovers -> content.fromName?.let { stringResource(R.string.plan_leftovers_from, it) }
