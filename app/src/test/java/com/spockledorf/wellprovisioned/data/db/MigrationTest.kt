@@ -13,6 +13,7 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 
@@ -93,6 +94,37 @@ class MigrationTest {
                 "alwaysHave, updatedAt) VALUES ('p1', 'flour', 'Flour', NULL, 'a1', 2.0, NULL, 0, 0)",
         )
         assertEquals(1, db.count("pantry_items"))
+    }
+
+    @Test
+    fun version2To3AddsPricesAndKeepsTheListAndPantry() {
+        createVersion(2) {
+            execSQL("INSERT INTO shopping_lists (id, startDate, endDate, generatedAt) VALUES ('l1', '2026-12-14', '2026-12-20', 0)")
+            execSQL(
+                "INSERT INTO shopping_items (id, listId, `key`, ingredientId, displayName, aisleId, linesJson, " +
+                    "hasUnspecifiedAmount, status, isManual, sourceRecipeIdsJson, createdAt, updatedAt) " +
+                    "VALUES ('i1', 'l1', 'milk', NULL, 'Milk', NULL, '[]', 0, 'BOUGHT', 0, '[]', 0, 0)",
+            )
+            execSQL(
+                "INSERT INTO pantry_items (id, `key`, displayName, ingredientId, aisleId, quantity, unitId, " +
+                    "alwaysHave, updatedAt) VALUES ('p1', 'salt', 'Salt', NULL, NULL, NULL, NULL, 1, 0)",
+            )
+        }
+        val db = openCurrent()
+        assertEquals(WellProvisionedDatabase.VERSION, db.openHelper.readableDatabase.version)
+        assertEquals(1, db.count("shopping_items"))
+        assertEquals(1, db.count("pantry_items"))
+        // The old item has no price; a price can be set and the last price kept.
+        db.openHelper.readableDatabase.query("SELECT priceCents, priceUnitId FROM shopping_items").use {
+            it.moveToFirst()
+            assertTrue(it.isNull(0) && it.isNull(1))
+        }
+        db.openHelper.writableDatabase.execSQL("UPDATE shopping_items SET priceCents = 249 WHERE id = 'i1'")
+        db.openHelper.writableDatabase.execSQL(
+            "INSERT INTO last_prices (`key`, priceCents, unitPriceCents, priceAmount, priceUnitId, updatedAt) " +
+                "VALUES ('apple', NULL, 349, 1.6, 'lb', 0)",
+        )
+        assertEquals(1, db.count("last_prices"))
     }
 
     @Test

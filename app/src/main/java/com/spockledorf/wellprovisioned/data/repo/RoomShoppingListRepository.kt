@@ -1,8 +1,10 @@
 package com.spockledorf.wellprovisioned.data.repo
 
+import androidx.room.withTransaction
 import com.spockledorf.wellprovisioned.data.db.WellProvisionedDatabase
 import com.spockledorf.wellprovisioned.data.db.entity.ShoppingItemEntity
 import com.spockledorf.wellprovisioned.data.db.entity.ShoppingListEntity
+import com.spockledorf.wellprovisioned.domain.model.Price
 import com.spockledorf.wellprovisioned.domain.model.ShoppingItem
 import com.spockledorf.wellprovisioned.domain.model.ShoppingList
 import com.spockledorf.wellprovisioned.domain.model.ShoppingStatus
@@ -11,6 +13,7 @@ import com.spockledorf.wellprovisioned.domain.quantity.QuantityLine
 import com.spockledorf.wellprovisioned.domain.quantity.UnitCatalog
 import com.spockledorf.wellprovisioned.domain.repository.ReferenceDataRepository
 import com.spockledorf.wellprovisioned.domain.repository.ShoppingListRepository
+import com.spockledorf.wellprovisioned.domain.shopping.IngredientNames
 import java.time.Clock
 import javax.inject.Inject
 import kotlinx.coroutines.flow.Flow
@@ -21,12 +24,13 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.ListSerializer
 
 public class RoomShoppingListRepository @Inject constructor(
-    db: WellProvisionedDatabase,
+    private val db: WellProvisionedDatabase,
     private val referenceData: ReferenceDataRepository,
     private val clock: Clock,
 ) : ShoppingListRepository {
 
     private val dao = db.shoppingDao()
+    private val lastPrices = db.lastPriceDao()
 
     /** One stored quantity line: `{"q":1.5,"unit":"tsp"}`; unit is null for plain counts. */
     @Serializable
@@ -81,6 +85,44 @@ public class RoomShoppingListRepository @Inject constructor(
         dao.deleteItem(itemId)
     }
 
+    override suspend fun setPrice(itemId: String, price: Price?): Result<Unit> = catchingSql {
+        db.withTransaction {
+            val row = dao.item(itemId) ?: return@withTransaction
+            val now = clock.millis()
+            val columns = PriceColumns.of(price)
+            dao.setPrice(itemId, columns.priceCents, columns.unitPriceCents, columns.priceAmount, columns.priceUnitId, now)
+            if (price != null) lastPrices.upsert(columns.toLastPrice(IngredientNames.normalize(row.displayName), now))
+        }
+    }
+
+    override suspend fun lastPrice(displayName: String): Price? {
+        val row = lastPrices.byKey(IngredientNames.normalize(displayName)) ?: return null
+        return PriceColumns(row.priceCents, row.unitPriceCents, row.priceAmount, row.priceUnitId).toPrice(referenceData.unitCatalog())
+    }
+
+    override suspend fun addToCart(listId: String, name: String, price: Price?): Result<ShoppingItem> {
+        val displayName = name.trim()
+        if (displayName.isEmpty()) return Result.failure(IllegalArgumentException("Item name is blank"))
+        val now = clock.millis()
+        val item = ShoppingItem(
+            id = newId(),
+            listId = listId,
+            key = ShoppingItem.MANUAL_KEY_PREFIX + newId(),
+            displayName = displayName,
+            status = ShoppingStatus.BOUGHT,
+            isManual = true,
+            createdAt = now,
+            updatedAt = now,
+            price = price,
+        )
+        return catchingSql {
+            db.withTransaction {
+                dao.insertItem(item.toEntity(now))
+                if (price != null) lastPrices.upsert(PriceColumns.of(price).toLastPrice(IngredientNames.normalize(displayName), now))
+            }
+        }.map { item }
+    }
+
     override suspend fun restoreItems(items: List<ShoppingItem>) {
         if (items.isEmpty()) return
         val now = clock.millis()
@@ -109,7 +151,15 @@ public class RoomShoppingListRepository @Inject constructor(
         sourceRecipeIdsJson = Mappers.encodeStrings(sourceRecipeIds.sorted()),
         createdAt = createdAt.takeIf { it > 0 } ?: now,
         updatedAt = now,
-    )
+    ).let { entity ->
+        val columns = PriceColumns.of(price)
+        entity.copy(
+            priceCents = columns.priceCents,
+            unitPriceCents = columns.unitPriceCents,
+            priceAmount = columns.priceAmount,
+            priceUnitId = columns.priceUnitId,
+        )
+    }
 
     private fun ShoppingItemEntity.toDomain(catalog: UnitCatalog) = ShoppingItem(
         id = id,
@@ -127,5 +177,6 @@ public class RoomShoppingListRepository @Inject constructor(
         sourceRecipeIds = Mappers.decodeStrings(sourceRecipeIdsJson).toSet(),
         createdAt = createdAt,
         updatedAt = updatedAt,
+        price = PriceColumns(priceCents, unitPriceCents, priceAmount, priceUnitId).toPrice(catalog),
     )
 }

@@ -46,6 +46,22 @@ public interface ShoppingDao {
     @Query("DELETE FROM shopping_items WHERE id = :itemId")
     public suspend fun deleteItem(itemId: String)
 
+    @Query("SELECT * FROM shopping_items WHERE id = :itemId")
+    public suspend fun item(itemId: String): ShoppingItemEntity?
+
+    @Query(
+        "UPDATE shopping_items SET priceCents = :priceCents, unitPriceCents = :unitPriceCents, " +
+            "priceAmount = :priceAmount, priceUnitId = :priceUnitId, updatedAt = :now WHERE id = :itemId",
+    )
+    public suspend fun setPrice(
+        itemId: String,
+        priceCents: Long?,
+        unitPriceCents: Long?,
+        priceAmount: Double?,
+        priceUnitId: String?,
+        now: Long,
+    )
+
     @Query("DELETE FROM shopping_items WHERE listId = :listId AND status = 'BOUGHT'")
     public suspend fun deleteBought(listId: String): Int
 }

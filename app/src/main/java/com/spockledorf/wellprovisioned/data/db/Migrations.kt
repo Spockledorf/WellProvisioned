@@ -30,5 +30,20 @@ public object Migrations {
         }
     }
 
-    public val ALL: Array<Migration> = arrayOf(MIGRATION_1_2)
+    /** Version 3 (M8): prices on shopping items, and the last price paid per item. */
+    public val MIGRATION_2_3: Migration = object : Migration(2, 3) {
+        override fun migrate(connection: SQLiteConnection) {
+            connection.execSQL("ALTER TABLE `shopping_items` ADD COLUMN `priceCents` INTEGER")
+            connection.execSQL("ALTER TABLE `shopping_items` ADD COLUMN `unitPriceCents` INTEGER")
+            connection.execSQL("ALTER TABLE `shopping_items` ADD COLUMN `priceAmount` REAL")
+            connection.execSQL("ALTER TABLE `shopping_items` ADD COLUMN `priceUnitId` TEXT")
+            connection.execSQL(
+                "CREATE TABLE IF NOT EXISTS `last_prices` (`key` TEXT NOT NULL, `priceCents` INTEGER, " +
+                    "`unitPriceCents` INTEGER, `priceAmount` REAL, `priceUnitId` TEXT, " +
+                    "`updatedAt` INTEGER NOT NULL, PRIMARY KEY(`key`))",
+            )
+        }
+    }
+
+    public val ALL: Array<Migration> = arrayOf(MIGRATION_1_2, MIGRATION_2_3)
 }

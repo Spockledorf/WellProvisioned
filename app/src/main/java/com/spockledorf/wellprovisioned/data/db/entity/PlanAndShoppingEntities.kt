@@ -97,4 +97,9 @@ public data class ShoppingItemEntity(
     val sourceRecipeIdsJson: String,
     val createdAt: Long,
     val updatedAt: Long,
+    /** Price (schema version 3, M8): see [LastPriceEntity] for how the four columns are used. */
+    val priceCents: Long? = null,
+    val unitPriceCents: Long? = null,
+    val priceAmount: Double? = null,
+    val priceUnitId: String? = null,
 )

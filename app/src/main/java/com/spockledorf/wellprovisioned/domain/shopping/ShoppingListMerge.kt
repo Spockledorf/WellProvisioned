@@ -56,6 +56,8 @@ public object ShoppingListMerge {
                 isManual = false,
                 sourceRecipeIds = fresh.sourceRecipeIds,
                 createdAt = old?.createdAt ?: 0L,
+                // A price entered at the store stays (M8).
+                price = old?.price,
             )
         }
         val keptBought = generated.values.filter {

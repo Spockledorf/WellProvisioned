@@ -1,5 +1,6 @@
 package com.spockledorf.wellprovisioned.domain.repository
 
+import com.spockledorf.wellprovisioned.domain.model.Price
 import com.spockledorf.wellprovisioned.domain.model.ShoppingItem
 import com.spockledorf.wellprovisioned.domain.model.ShoppingList
 import com.spockledorf.wellprovisioned.domain.model.ShoppingStatus
@@ -25,6 +26,18 @@ public interface ShoppingListRepository {
     public suspend fun addManualItem(listId: String, name: String): Result<ShoppingItem>
 
     public suspend fun deleteItem(itemId: String)
+
+    /**
+     * Sets or clears (null) the price on an item (M8). A price is also kept as the item's last
+     * price, to fill in next time.
+     */
+    public suspend fun setPrice(itemId: String, price: Price?): Result<Unit>
+
+    /** The last price paid for an item with [displayName], or null. */
+    public suspend fun lastPrice(displayName: String): Price?
+
+    /** Adds something that was not on the list straight to the cart: checked, with [price]. */
+    public suspend fun addToCart(listId: String, name: String, price: Price?): Result<ShoppingItem>
 
     /** Puts back items removed by [deleteItem] or [clearBought] (undo). */
     public suspend fun restoreItems(items: List<ShoppingItem>)

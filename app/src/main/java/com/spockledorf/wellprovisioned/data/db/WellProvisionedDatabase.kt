@@ -5,6 +5,7 @@ import androidx.room.RoomDatabase
 import androidx.room.TypeConverters
 import com.spockledorf.wellprovisioned.data.db.dao.BackupDao
 import com.spockledorf.wellprovisioned.data.db.dao.IngredientDao
+import com.spockledorf.wellprovisioned.data.db.dao.LastPriceDao
 import com.spockledorf.wellprovisioned.data.db.dao.MealPlanDao
 import com.spockledorf.wellprovisioned.data.db.dao.PantryDao
 import com.spockledorf.wellprovisioned.data.db.dao.RecipeDao
@@ -13,6 +14,7 @@ import com.spockledorf.wellprovisioned.data.db.dao.ShoppingDao
 import com.spockledorf.wellprovisioned.data.db.entity.AisleEntity
 import com.spockledorf.wellprovisioned.data.db.entity.CategoryEntity
 import com.spockledorf.wellprovisioned.data.db.entity.IngredientEntity
+import com.spockledorf.wellprovisioned.data.db.entity.LastPriceEntity
 import com.spockledorf.wellprovisioned.data.db.entity.MealPlanEntryEntity
 import com.spockledorf.wellprovisioned.data.db.entity.PantryItemEntity
 import com.spockledorf.wellprovisioned.data.db.entity.RecipeEntity
@@ -41,6 +43,7 @@ import com.spockledorf.wellprovisioned.data.db.entity.UnitEntity
         ShoppingListEntity::class,
         ShoppingItemEntity::class,
         PantryItemEntity::class,
+        LastPriceEntity::class,
     ],
     version = WellProvisionedDatabase.VERSION,
     exportSchema = true,
@@ -61,10 +64,12 @@ public abstract class WellProvisionedDatabase : RoomDatabase() {
 
     public abstract fun pantryDao(): PantryDao
 
+    public abstract fun lastPriceDao(): LastPriceDao
+
     public companion object {
         public const val NAME: String = "well_provisioned.db"
 
         /** Schema version. Bumping it needs a migration in [Migrations] and an exported schema. */
-        public const val VERSION: Int = 2
+        public const val VERSION: Int = 3
     }
 }

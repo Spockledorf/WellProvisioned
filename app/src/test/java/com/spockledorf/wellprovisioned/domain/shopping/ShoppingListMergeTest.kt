@@ -3,6 +3,7 @@ package com.spockledorf.wellprovisioned.domain.shopping
 import com.spockledorf.wellprovisioned.domain.SeedUnits
 import com.spockledorf.wellprovisioned.domain.model.Aisle
 import com.spockledorf.wellprovisioned.domain.model.ShoppingItem
+import com.spockledorf.wellprovisioned.domain.model.Price
 import com.spockledorf.wellprovisioned.domain.model.ShoppingStatus
 import com.spockledorf.wellprovisioned.domain.quantity.QuantityLine
 import org.junit.Assert.assertEquals
@@ -67,6 +68,14 @@ class ShoppingListMergeTest {
         assertEquals(ShoppingStatus.HAVE_AT_HOME, garlic.status)
         assertEquals(listOf(line(5.0, "clove")), garlic.lines)
         assertEquals(setOf("tacos"), garlic.sourceRecipeIds)
+    }
+
+    @Test
+    fun regenerationKeepsAPriceEnteredAtTheStore() {
+        val existing = listOf(item("Milk", line(1.0, "cup"), status = ShoppingStatus.BOUGHT).copy(price = Price.Total(249)))
+        val milk = merge(existing, fresh("Milk", line(1.0, "cup"))).single()
+        assertEquals(Price.Total(249), milk.price)
+        assertEquals(ShoppingStatus.BOUGHT, milk.status)
     }
 
     @Test
