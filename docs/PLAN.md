@@ -89,8 +89,8 @@ Work in order. Each milestone ends with a green build, passing tests, and a shor
 - [x] Android Studio Compose project exists (package `com.spockledorf.wellprovisioned`, min SDK 26)
 - [x] Gradle version catalog, Kotlin, Compose, Material 3, Hilt, Room, Navigation Compose, kotlinx-serialization, DataStore (AGP 9.5.3, Gradle 9.9.4, Kotlin 2.4.21: Hilt 2.61 cannot read Kotlin 2.5 metadata yet)
 - [x] App theme, bottom-nav shell with three empty destinations
-- [ ] `.gitignore`, git repository, GitHub repository (ask the user before creating). `.gitignore` and the local repository are done; `Spockledorf/WellProvisioned` exists on GitHub, but no remote is added and nothing is pushed yet
-- [ ] GitHub Actions: assemble, unit tests, lint on every push. The workflow is in `.github/workflows/ci.yml`; tick this after its first green run on GitHub
+- [x] `.gitignore`, git repository, GitHub repository (`Spockledorf/WellProvisioned`, private; `origin`, branch `main`)
+- [x] GitHub Actions: assemble, unit tests, lint on every push (`.github/workflows/ci.yml`; first green run on 2026-12-15)
 - **Done when:** `./gradlew assembleDebug testDebugUnitTest lint` passes and the app launches to the three-tab shell.
 
 ### M1: Domain core (pure Kotlin, test first)
@@ -146,7 +146,7 @@ Pick from section 3 in priority order and add a milestone section here before st
 - Docs and checkboxes updated
 
 ## 7. Open questions (ask the user, do not guess)
-1. **GitHub:** ~~username, and public or private repository?~~ **Decided:** `Spockledorf/WellProvisioned`, public, created by the user (empty). Add the remote and push only with the user's go-ahead.
+1. **GitHub:** **Decided:** `Spockledorf/WellProvisioned`, private. Push only with the user's go-ahead.
 2. **Package name:** **Decided:** `com.spockledorf.wellprovisioned` (namespace and applicationId).
 3. **Sync / sharing backend** (later): Firebase, Supabase, or a Google Drive file? Decide before starting any sync work.
 4. **Units:** US customary only, or metric too? The seed includes both; the UI may show a preference.
