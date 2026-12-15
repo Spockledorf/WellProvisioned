@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -172,6 +173,7 @@ public fun ImportRecipeContent(state: ImportUiState, actions: ImportActions, mod
                 label = { Text(stringResource(R.string.import_link_label)) },
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Go),
+                keyboardActions = KeyboardActions(onGo = { actions.onImportLink() }),
                 modifier = Modifier
                     .fillMaxWidth()
                     .testTag(ImportTags.LINK),
