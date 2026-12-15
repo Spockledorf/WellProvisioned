@@ -1,0 +1,10 @@
+# Normalize text files in the repo; keep script line endings correct per platform.
+* text=auto
+gradlew text eol=lf
+*.sh text eol=lf
+*.bat text eol=crlf
+*.jar binary
+*.webp binary
+*.png binary
+*.xlsx binary
+*.zip binary

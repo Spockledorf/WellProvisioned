@@ -1,0 +1,67 @@
+{
+  "_note": "Sample recipes extracted from the original spreadsheet. Two recipes are complete (Spinach Feta Pizza, Easy Pancakes). The rest are name-only stubs: they appear in the spreadsheet's Recipe Index and Meal Planner but have no recipe card with ingredients. Stubs let the sample week load without gaps; mark them incomplete in the UI. Ingredient names from the sheet have been split into ingredient + prep, e.g. 'Minced garlic' becomes ingredient 'Garlic' with prep 'minced'.",
+  "recipes": [
+    {
+      "name": "Spinach Feta Pizza",
+      "category": "Main course",
+      "tags": ["pizza", "spinach", "feta", "cheese"],
+      "prepMinutes": 45,
+      "cookMinutes": 15,
+      "servings": 6,
+      "calories": 287,
+      "notes": "Family enjoyed this recipe. Must make it again!",
+      "dataQualityNote": "Spreadsheet says cook time 15 min, but the directions say bake 35-40 min. Kept the sheet's value; fix in the app.",
+      "ingredients": [
+        { "quantity": "2",   "unit": "tbsp",  "ingredient": "Olive or canola oil",   "prep": null,              "aisle": "Oils, Sauces & Condiments" },
+        { "quantity": "1/2", "unit": "tsp",   "ingredient": "Salt",                  "prep": null,              "aisle": "Baking & Spices" },
+        { "quantity": "2",   "unit": "cup",   "ingredient": "Bread flour",           "prep": null,              "aisle": "Baking & Spices" },
+        { "quantity": "2",   "unit": "tsp",   "ingredient": "Active dry yeast",      "prep": null,              "aisle": "Baking & Spices" },
+        { "quantity": "3/4", "unit": "cup",   "ingredient": "Water",                 "prep": "warm",            "aisle": "Household & Other", "excludeFromShopping": true },
+        { "quantity": "1",   "unit": "clove", "ingredient": "Garlic",                "prep": "minced",          "aisle": "Produce" },
+        { "quantity": "1/8", "unit": "tsp",   "ingredient": "Garlic salt",           "prep": null,              "aisle": "Baking & Spices" },
+        { "quantity": "2",   "unit": "cup",   "ingredient": "Spinach",               "prep": "fresh, chopped",  "aisle": "Produce" },
+        { "quantity": "1",   "unit": "small", "ingredient": "Red onion",             "prep": null,              "aisle": "Produce" },
+        { "quantity": "1",   "unit": "cup",   "ingredient": "Mushrooms",             "prep": "fresh, sliced",   "aisle": "Produce" },
+        { "quantity": "1",   "unit": "cup",   "ingredient": "Mozzarella cheese",     "prep": "shredded",        "aisle": "Dairy & Eggs" },
+        { "quantity": "1/4", "unit": "cup",   "ingredient": "Feta cheese",           "prep": "crumbled",        "aisle": "Dairy & Eggs" },
+        { "quantity": "1/2", "unit": "tsp",   "ingredient": "Dried basil",           "prep": null,              "aisle": "Baking & Spices" }
+      ],
+      "directions": [
+        "In bread machine, place the first five ingredients in the order suggested by the manufacturer.",
+        "Select the dough setting. Check the dough after 5 minutes of mixing: add 1 to 2 tablespoons of water or flour if needed.",
+        "When the cycle is complete, turn the dough onto a lightly floured surface. Knead for 1 minute.",
+        "Cover and let rest for 15 minutes.",
+        "Roll into a 12-inch pizza pan. Cover and let rise in a warm place until puffed, about 20 minutes.",
+        "Sprinkle with garlic and garlic salt. Top with spinach, onion, mushrooms, cheeses, and basil.",
+        "Bake at 400 degrees F for 35-40 minutes or until the crust is golden and the cheese is melted.",
+        "Let stand for 5 minutes before slicing."
+      ]
+    },
+    {
+      "name": "Easy Pancakes",
+      "category": "Main course",
+      "tags": [],
+      "prepMinutes": 10,
+      "cookMinutes": 10,
+      "servings": 4,
+      "calories": 250,
+      "notes": "A recipe in progress",
+      "dataQualityNote": "No directions in the spreadsheet. Source typo 'Baking Poweder' corrected to 'Baking powder'. Category 'Main course' is from the sheet; 'Breakfast' (a suggested new category) may fit better.",
+      "ingredients": [
+        { "quantity": "1",   "unit": "cup",   "ingredient": "All-purpose flour", "prep": null, "aisle": "Baking & Spices" },
+        { "quantity": "2",   "unit": "tbsp",  "ingredient": "White sugar",       "prep": null, "aisle": "Baking & Spices" },
+        { "quantity": "2",   "unit": "tsp",   "ingredient": "Baking powder",     "prep": null, "aisle": "Baking & Spices" },
+        { "quantity": "1/2", "unit": "tsp",   "ingredient": "Salt",              "prep": null, "aisle": "Baking & Spices" },
+        { "quantity": "1",   "unit": "cup",   "ingredient": "Milk",              "prep": null, "aisle": "Dairy & Eggs" },
+        { "quantity": "2",   "unit": "tbsp",  "ingredient": "Oil",               "prep": null, "aisle": "Oils, Sauces & Condiments" },
+        { "quantity": "1",   "unit": "large", "ingredient": "Egg",               "prep": null, "aisle": "Dairy & Eggs" }
+      ],
+      "directions": []
+    },
+    { "name": "Orange Chicken - Costco", "category": "Main course", "stub": true, "dataQualityNote": "The sheet's recipe tab was an unfilled template. Likely a store-bought item: add as a single-ingredient recipe or a 'Deli & Prepared' shopping item." },
+    { "name": "Tortellini",               "stub": true },
+    { "name": "Tacos",                    "stub": true },
+    { "name": "Grilled Chicken Marinade", "stub": true },
+    { "name": "Grilled Chicken Parmesan", "stub": true, "dataQualityNote": "Spelled 'Parmesean' in the sheet. Listed in the Recipe Index but not used in the sample week." }
+  ]
+}

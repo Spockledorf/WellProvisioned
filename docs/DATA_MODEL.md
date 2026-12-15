@@ -1,0 +1,84 @@
+# Data Model
+
+Room entities, shown in plain notation. All primary keys are `String` UUIDs. `createdAt` / `updatedAt` are epoch milliseconds (`Long`) and are on every top-level entity to support future sync.
+
+## Reference data
+
+```
+Category      (id, name, sortOrder, isBuiltIn)
+Aisle         (id, name, sortOrder)
+Unit          (id, singular, plural, abbr, dimension, toBase?, baseUnit?, isBuiltIn)
+                dimension = VOLUME | WEIGHT | COUNT | SIZE
+Tag           (id, name)                              // unique, case-insensitive
+```
+
+Seed values: `seed/reference_data.json`.
+
+## Ingredients (the shared catalog)
+
+```
+Ingredient    (id, name, normalizedName, defaultAisleId, excludeFromShopping, isStaple)
+```
+
+- `normalizedName` is the lookup key (see the spec). The user's wording lives in `name`.
+- `defaultAisleId` is what groups the shopping list. Users can change it; the choice sticks.
+- `excludeFromShopping` is for items like water. `isStaple` is "always have it" (pantry feature, post-MVP).
+
+## Recipes
+
+```
+Recipe        (id, name, categoryId?, prepMinutes?, cookMinutes?, servings?, calories?,
+               directionsJson, notes, sourceUrl?, isFavorite, isComplete, createdAt, updatedAt)
+
+RecipeTag     (recipeId, tagId)                        // many-to-many
+
+RecipeIngredient (id, recipeId, sortOrder, quantity?, unitId?, ingredientId, prep?)
+```
+
+- `directionsJson` is an ordered list of step strings. A separate table is not needed for the MVP.
+- `quantity` is `Double?`. Null means "to taste" or unspecified. The editor accepts `1/2`, `1 1/2`, `.5`, `½` and stores a `Double`.
+- `prep` holds `"minced"`, `"fresh, chopped"`; it is shown with the ingredient but **ignored** when combining shopping items.
+- `isComplete` is computed on save: has a name, at least one ingredient, and at least one direction step. Stub recipes from the seed are `false`, and the UI shows a small "incomplete" badge.
+
+## Meal plan
+
+```
+MealPlanEntry (id, date, slot, type, recipeId?, text?, leftoversFromEntryId?, servingsOverride?, createdAt, updatedAt)
+                slot = BREAKFAST | LUNCH | DINNER | SNACK
+                type = RECIPE | NOTE | LEFTOVERS | EAT_OUT
+```
+
+- Unique on `(date, slot)` in the MVP (one thing per slot). Revisit if multiple dishes per slot is wanted.
+- Only `RECIPE` entries contribute to the shopping list.
+- Deleting a recipe that is in the plan converts those entries to `NOTE` with the recipe's name rather than silently losing the plan.
+
+## Shopping list
+
+```
+ShoppingList  (id, startDate, endDate, generatedAt)
+
+ShoppingItem  (id, listId, key, ingredientId?, displayName, aisleId, linesJson,
+               status, isManual, sourceRecipeIdsJson, createdAt, updatedAt)
+                status = NEED | HAVE_AT_HOME | BOUGHT
+```
+
+- `linesJson` holds the quantity lines that survived aggregation, e.g. `[{"q":1.5,"unit":"tsp"}]` or `[{"q":1,"unit":"cup"},{"q":8,"unit":"oz"}]` when units cannot be combined.
+- `key` is stable across regeneration: `normalizedName` of the ingredient. Manual items use `manual:<uuid>`.
+- **Regeneration merge:** for each aggregated key, update quantities and sources but **keep** `status`; keys that disappeared and were not `BOUGHT` are removed; manual items are untouched; keys that disappeared but were `BOUGHT` are kept so the user does not lose their trip record until they clear checked items.
+
+## Settings (DataStore, not Room)
+
+`weekStartDay`, `visibleSlots`, `unitSystemPreference`, `themeMode`, `hasSeededReferenceData`.
+
+## Indexes and constraints
+- `Recipe(name)` index for search (consider FTS4 later).
+- `RecipeIngredient(recipeId)`, `MealPlanEntry(date)`, `ShoppingItem(listId)` indexes.
+- Foreign keys with `ON DELETE CASCADE` for `RecipeIngredient` and `RecipeTag`; `SET NULL` for optional links.
+
+## Backup format
+
+A single JSON file with `schemaVersion`, and arrays for every table above (settings included). Import is **replace-all after confirmation**, wrapped in one transaction. Include a round-trip test: export, wipe, import, compare.
+
+## Migrations
+- `exportSchema = true`; commit the generated schema JSONs.
+- Every schema change ships with a migration and a migration test. No `fallbackToDestructiveMigration`.

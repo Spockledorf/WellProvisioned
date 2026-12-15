@@ -1,0 +1,18 @@
+{
+  "_note": "The sample week from the spreadsheet's Meal planner sheet, 7 days starting at an offset from 'week start' (the sheet used TODAY() as the start). Entry types: RECIPE links to a recipe by name; NOTE is free text; LEFTOVERS means eating leftovers; EAT_OUT means a restaurant or takeout meal. NOTE, LEFTOVERS and EAT_OUT entries never add anything to the shopping list. Day 0 had no lunch in the sheet.",
+  "days": [
+    { "dayOffset": 0, "dinner": { "type": "RECIPE",   "recipe": "Orange Chicken - Costco" } },
+    { "dayOffset": 1, "lunch":  { "type": "NOTE",     "text": "Chicken Salad" },
+                      "dinner": { "type": "RECIPE",   "recipe": "Tortellini" } },
+    { "dayOffset": 2, "lunch":  { "type": "LEFTOVERS" },
+                      "dinner": { "type": "RECIPE",   "recipe": "Tacos" } },
+    { "dayOffset": 3, "lunch":  { "type": "LEFTOVERS" },
+                      "dinner": { "type": "RECIPE",   "recipe": "Easy Pancakes" } },
+    { "dayOffset": 4, "lunch":  { "type": "NOTE",     "text": "French bread sandwiches" },
+                      "dinner": { "type": "NOTE",     "text": "Frozen meal" } },
+    { "dayOffset": 5, "lunch":  { "type": "LEFTOVERS" },
+                      "dinner": { "type": "RECIPE",   "recipe": "Grilled Chicken Marinade" } },
+    { "dayOffset": 6, "lunch":  { "type": "NOTE",     "text": "PB&J or cup noodles" },
+                      "dinner": { "type": "EAT_OUT",  "text": "Date night, eat out" } }
+  ]
+}
