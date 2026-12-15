@@ -45,6 +45,18 @@ public class ShoppingListAggregator(
         )
     }
 
+    /**
+     * [line] for display on a recipe (M9): with metric preferred, US volume and weight convert
+     * to ml/l or g/kg; otherwise, and for counts and sizes, it stays as written.
+     */
+    public fun inPreferredUnits(line: QuantityLine): QuantityLine {
+        val unit = line.unit ?: return line
+        if (!preferMetric || unit.isMetric) return line
+        val cls = compatibilityClass(unit)
+        if (cls != CompatibilityClass.Volume && cls != CompatibilityClass.Weight) return line
+        return combine(cls, listOf(IngredientNeed("", "", line.quantity, unit, "", excludeFromShopping = false)))
+    }
+
     /** Lines combine only within the same class (spec section 3, step 3). */
     private sealed class CompatibilityClass(val order: Int) {
         data object NoUnit : CompatibilityClass(0)

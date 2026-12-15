@@ -10,6 +10,7 @@ import com.spockledorf.wellprovisioned.data.seed.SampleDataLoader
 import com.spockledorf.wellprovisioned.domain.model.AppSettings
 import com.spockledorf.wellprovisioned.domain.model.MealSlot
 import com.spockledorf.wellprovisioned.domain.model.ThemeMode
+import com.spockledorf.wellprovisioned.domain.model.UnitPreference
 import com.spockledorf.wellprovisioned.domain.plan.WeekStart
 import com.spockledorf.wellprovisioned.domain.repository.SettingsRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -81,6 +82,10 @@ public class SettingsViewModel @Inject constructor(
 
     public fun setThemeMode(mode: ThemeMode) {
         viewModelScope.launch { settings.setThemeMode(mode) }
+    }
+
+    public fun setUnitPreference(preference: UnitPreference) {
+        viewModelScope.launch { settings.setUnitPreference(preference) }
     }
 
     public fun setSalesTaxPercent(percent: Double) {

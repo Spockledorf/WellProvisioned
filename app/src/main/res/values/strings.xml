@@ -335,4 +335,9 @@
     <string name="cart_remove_price">Remove price</string>
     <string name="cart_save">Save</string>
     <string name="cart_price_failed">Couldn\'t save the price.</string>
+
+    <!-- Settings: units (M9) -->
+    <string name="settings_units">Units</string>
+    <string name="settings_units_us">US customary (cups, oz, lb)</string>
+    <string name="settings_units_metric">Metric (ml, g, kg)</string>
 </resources>

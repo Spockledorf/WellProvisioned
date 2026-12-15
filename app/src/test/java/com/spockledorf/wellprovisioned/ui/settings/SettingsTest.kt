@@ -10,18 +10,24 @@ import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.test.ext.junit.rules.ActivityScenarioRule
 import com.spockledorf.wellprovisioned.HiltTestActivity
 import com.spockledorf.wellprovisioned.R
-import com.spockledorf.wellprovisioned.ui.eventually
 import com.spockledorf.wellprovisioned.data.backup.BackupException
 import com.spockledorf.wellprovisioned.data.backup.BackupFiles
 import com.spockledorf.wellprovisioned.data.backup.BackupManager
 import com.spockledorf.wellprovisioned.data.seed.SampleDataLoader
+import com.spockledorf.wellprovisioned.domain.SeedUnits
 import com.spockledorf.wellprovisioned.domain.model.Recipe
 import com.spockledorf.wellprovisioned.domain.model.ThemeMode
+import com.spockledorf.wellprovisioned.domain.model.UnitPreference
+import com.spockledorf.wellprovisioned.domain.quantity.QuantityFormatter
+import com.spockledorf.wellprovisioned.domain.quantity.QuantityLine
 import com.spockledorf.wellprovisioned.domain.repository.RecipeRepository
 import com.spockledorf.wellprovisioned.domain.repository.SettingsRepository
+import com.spockledorf.wellprovisioned.domain.shopping.ShoppingListAggregator
+import com.spockledorf.wellprovisioned.ui.eventually
 import com.spockledorf.wellprovisioned.ui.navigation.WellProvisionedAppShell
 import com.spockledorf.wellprovisioned.ui.theme.WellProvisionedTheme
 import dagger.hilt.android.testing.HiltAndroidRule
@@ -29,6 +35,7 @@ import dagger.hilt.android.testing.HiltAndroidTest
 import dagger.hilt.android.testing.HiltTestApplication
 import java.io.File
 import java.time.Clock
+import java.time.LocalDate
 import javax.inject.Inject
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -101,9 +108,30 @@ class SettingsTest {
     }
 
     @Test
+    fun metricUnitsShowOnTheRecipePage() {
+        runBlocking { sampleData.load(LocalDate.now(clock)) }
+        openSettingsFromPlan()
+        compose.onNodeWithText(text(R.string.settings_units_us)).assertExists()
+        compose.onNodeWithText(text(R.string.settings_units)).performClick()
+        compose.onNodeWithText(text(R.string.settings_units_metric)).performClick()
+        compose.eventually { runBlocking { settings.settings.first().unitPreference } == UnitPreference.METRIC }
+
+        compose.onNodeWithContentDescription(text(R.string.action_back)).performClick()
+        compose.onNode(hasText(text(R.string.nav_recipes)) and isSelectable()).performClick()
+        waitFor(hasText("Easy Pancakes"))
+        compose.onNodeWithText("Easy Pancakes").performScrollTo().performClick()
+        // 1 cup of flour, shown in ml.
+        val cupInMl = QuantityFormatter.format(
+            ShoppingListAggregator(SeedUnits.catalog, preferMetric = true).inPreferredUnits(QuantityLine(1.0, SeedUnits.unit("cup"))),
+        )
+        assertTrue(cupInMl.endsWith("ml"))
+        waitFor(hasText(cupInMl, substring = true))
+    }
+
+    @Test
     fun loadSampleDataAfterConfirming() {
         openSettingsFromPlan()
-        compose.onNodeWithText(text(R.string.settings_sample)).performClick()
+        compose.onNodeWithText(text(R.string.settings_sample)).performScrollTo().performClick()
         compose.onNodeWithText(text(R.string.settings_sample_confirm)).performClick()
         waitFor(hasText(text(R.string.settings_sample_loaded, 7, 13)))
         assertEquals(7, runBlocking { recipes.observeRecipeSummaries().first() }.size)

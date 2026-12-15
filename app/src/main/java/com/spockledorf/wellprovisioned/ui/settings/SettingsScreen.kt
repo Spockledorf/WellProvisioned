@@ -60,6 +60,7 @@ import com.spockledorf.wellprovisioned.domain.cart.MoneyText
 import com.spockledorf.wellprovisioned.domain.model.AppSettings
 import com.spockledorf.wellprovisioned.domain.model.MealSlot
 import com.spockledorf.wellprovisioned.domain.model.ThemeMode
+import com.spockledorf.wellprovisioned.domain.model.UnitPreference
 import com.spockledorf.wellprovisioned.domain.plan.WeekStart
 import com.spockledorf.wellprovisioned.ui.plan.MealsShownDialog
 import com.spockledorf.wellprovisioned.ui.plan.WeekStartDialog
@@ -119,6 +120,7 @@ public fun SettingsScreen(onBack: () -> Unit, viewModel: SettingsViewModel = hil
             onVisibleSlotsChange = viewModel::setVisibleSlots,
             onThemeChange = viewModel::setThemeMode,
             onSalesTaxChange = viewModel::setSalesTaxPercent,
+            onUnitsChange = viewModel::setUnitPreference,
             onBackUp = { createBackup.launch(viewModel.backupFileName()) },
             onRestore = { openBackup.launch(arrayOf(JSON_MIME, "text/plain", "application/octet-stream")) },
             onConfirmRestore = viewModel::confirmRestore,
@@ -136,6 +138,7 @@ public data class SettingsActions(
     val onVisibleSlotsChange: (Set<MealSlot>) -> Unit = {},
     val onThemeChange: (ThemeMode) -> Unit = {},
     val onSalesTaxChange: (Double) -> Unit = {},
+    val onUnitsChange: (UnitPreference) -> Unit = {},
     val onBackUp: () -> Unit = {},
     val onRestore: () -> Unit = {},
     val onConfirmRestore: () -> Unit = {},
@@ -143,7 +146,7 @@ public data class SettingsActions(
     val onLoadSample: () -> Unit = {},
 )
 
-private enum class SettingsDialog { NONE, WEEK_START, MEALS, THEME, SALES_TAX, SAMPLE }
+private enum class SettingsDialog { NONE, WEEK_START, MEALS, UNITS, THEME, SALES_TAX, SAMPLE }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -171,6 +174,16 @@ public fun SettingsContent(
             current = settings.themeMode,
             onSelect = {
                 actions.onThemeChange(it)
+                close()
+            },
+            onDismiss = close,
+        )
+        SettingsDialog.UNITS -> ChoiceDialog(
+            title = stringResource(R.string.settings_units),
+            choices = UnitPreference.entries.map { it to stringResource(it.labelRes()) },
+            current = settings.unitPreference,
+            onSelect = {
+                actions.onUnitsChange(it)
                 close()
             },
             onDismiss = close,
@@ -239,6 +252,11 @@ public fun SettingsContent(
                 title = stringResource(R.string.settings_meals_shown),
                 summary = MealSlot.entries.filter { it in settings.visibleSlots }.map { slotName(it) }.joinToString(", "),
                 onClick = { dialog = SettingsDialog.MEALS },
+            )
+            Setting(
+                title = stringResource(R.string.settings_units),
+                summary = stringResource(settings.unitPreference.labelRes()),
+                onClick = { dialog = SettingsDialog.UNITS },
             )
 
             SectionHeader(R.string.settings_section_shopping)
@@ -376,6 +394,36 @@ private fun SalesTaxDialog(current: Double, onSave: (Double) -> Unit, onDismiss:
             }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.pantry_cancel)) } },
+    )
+}
+
+private fun UnitPreference.labelRes(): Int = when (this) {
+    UnitPreference.US -> R.string.settings_units_us
+    UnitPreference.METRIC -> R.string.settings_units_metric
+}
+
+@Composable
+private fun <T> ChoiceDialog(title: String, choices: List<Pair<T, String>>, current: T, onSelect: (T) -> Unit, onDismiss: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(title) },
+        text = {
+            Column {
+                choices.forEach { (value, label) ->
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 48.dp)
+                            .selectable(selected = value == current, role = Role.RadioButton, onClick = { onSelect(value) }),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        RadioButton(selected = value == current, onClick = null)
+                        Text(label, modifier = Modifier.padding(start = 12.dp))
+                    }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.plan_dialog_done)) } },
     )
 }
 

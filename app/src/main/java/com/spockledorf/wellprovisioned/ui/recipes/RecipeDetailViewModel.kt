@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import androidx.navigation.toRoute
 import com.spockledorf.wellprovisioned.data.pantry.PantryCook
 import com.spockledorf.wellprovisioned.domain.model.Recipe
+import com.spockledorf.wellprovisioned.domain.model.UnitPreference
 import com.spockledorf.wellprovisioned.domain.pantry.PantryUse
 import com.spockledorf.wellprovisioned.domain.pantry.PantryUseKind
 import com.spockledorf.wellprovisioned.domain.pantry.amount
@@ -13,6 +14,8 @@ import com.spockledorf.wellprovisioned.domain.quantity.QuantityFormatter
 import com.spockledorf.wellprovisioned.domain.quantity.QuantityLine
 import com.spockledorf.wellprovisioned.domain.repository.RecipeRepository
 import com.spockledorf.wellprovisioned.domain.repository.ReferenceDataRepository
+import com.spockledorf.wellprovisioned.domain.repository.SettingsRepository
+import com.spockledorf.wellprovisioned.domain.shopping.ShoppingListAggregator
 import com.spockledorf.wellprovisioned.ui.navigation.RecipeDetailRoute
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
@@ -79,7 +82,8 @@ public sealed interface RecipeDetailEvent {
 @HiltViewModel
 public class RecipeDetailViewModel @Inject constructor(
     private val recipes: RecipeRepository,
-    referenceData: ReferenceDataRepository,
+    private val referenceData: ReferenceDataRepository,
+    settings: SettingsRepository,
     private val cook: PantryCook,
     savedStateHandle: SavedStateHandle,
 ) : ViewModel() {
@@ -89,7 +93,10 @@ public class RecipeDetailViewModel @Inject constructor(
     public val uiState: StateFlow<RecipeDetailUiState> = combine(
         recipes.observeRecipe(recipeId),
         referenceData.observeCategories(),
-    ) { recipe, categories ->
+        settings.settings,
+    ) { recipe, categories, prefs ->
+        // Amounts in the units chosen in Settings (M9): metric converts US volume and weight.
+        val units = ShoppingListAggregator(referenceData.unitCatalog(), preferMetric = prefs.unitPreference == UnitPreference.METRIC)
         if (recipe == null) {
             RecipeDetailUiState.NotFound
         } else {
@@ -98,7 +105,7 @@ public class RecipeDetailViewModel @Inject constructor(
                 categoryName = categories.firstOrNull { it.id == recipe.categoryId }?.name,
                 ingredients = recipe.ingredients.map {
                     IngredientLine(
-                        amount = it.quantity?.let { quantity -> QuantityFormatter.format(QuantityLine(quantity, it.unit)) },
+                        amount = it.quantity?.let { quantity -> QuantityFormatter.format(units.inPreferredUnits(QuantityLine(quantity, it.unit))) },
                         name = it.ingredient.name,
                         prep = it.prep,
                     )
