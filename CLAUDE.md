@@ -17,7 +17,7 @@ Kotlin, Jetpack Compose + Material 3, MVVM with `StateFlow`, Navigation Compose,
 - PowerShell: `.\gradlew.bat assembleDebug testDebugUnitTest lint`
 - Git Bash: `./gradlew assembleDebug testDebugUnitTest lint`
 - Instrumented tests need an emulator or device. Run `connectedDebugAndroidTest` only when asked; otherwise say they were not run.
-- Use Android Studio's bundled JDK. Do not ask the user to install another.
+- Use Android Studio's JDK. Do not ask the user to install another. Gradle runs on the Java 21 runtime Studio downloaded, `C:\Users\Spock\.jdks\jbr-21.0.13.1` (Studio's Gradle JDK setting). From the command line, set `JAVA_HOME` to it first. The build uses a Java 21 toolchain.
 
 ## Working agreement
 - **Plan before big changes.** For anything touching more than a few files, state the plan and the milestone it belongs to, then proceed.
