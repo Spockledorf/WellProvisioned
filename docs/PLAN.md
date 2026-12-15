@@ -133,11 +133,12 @@ Work in order. Each milestone ends with a green build, passing tests, and a shor
 - **Done when:** generating the list for the sample week gives a correct, aisle-grouped list, and editing the plan then regenerating does not lose the user's check marks.
 
 ### M6: Polish and safety net
-- [ ] Backup and restore (JSON), with round-trip test
-- [ ] Empty states, error states, loading states
-- [ ] Accessibility pass (TalkBack labels, 48dp targets, contrast, font scaling)
-- [ ] App icon and name "Well Provisioned"
-- [ ] README screenshots
+- [x] Backup and restore (JSON), with round-trip test
+- [x] Empty states, error states, loading states
+- [x] Accessibility pass (TalkBack labels, 48dp targets, contrast, font scaling)
+- [x] App icon and name "Well Provisioned"
+- [x] README screenshots
+- Notes: backup, restore, theme, week start, meals shown and "Load sample data" live on a new Settings screen, opened from the menu on every tab (format in `DATA_MODEL.md`). The unit preference is stored and backed up but not shown until open question 4 is settled. Loading shows a spinner after 300 ms; a failed read shows an error message instead of crashing. `AccessibilityTest` walks every screen at 100% and 200% font size and requires a spoken label and a 48dp laid-out size on everything tappable; all screens passed without changes. The template colors became a navy, brass and teal palette (Android 11 and older; Android 12+ uses dynamic color), with `ThemeContrastTest` holding every text pair to WCAG AA. Swipe actions on shop items were not added: the item menu covers them and is easier with TalkBack. Instrumented tests were not run.
 
 ### M7+: Should-haves and later
 Pick from section 3 in priority order and add a milestone section here before starting.
