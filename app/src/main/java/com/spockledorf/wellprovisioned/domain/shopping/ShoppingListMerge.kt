@@ -6,15 +6,13 @@ import com.spockledorf.wellprovisioned.domain.model.ShoppingStatus
 import com.spockledorf.wellprovisioned.domain.model.newId
 import com.spockledorf.wellprovisioned.domain.quantity.QuantityFormatter
 import com.spockledorf.wellprovisioned.domain.quantity.QuantityLine
+import com.spockledorf.wellprovisioned.domain.quantity.QuantityMath
 
 /** Where a generated item belongs: its catalog ingredient and default aisle, if known. */
 public data class IngredientPlacement(val ingredientId: String?, val aisleId: String?)
 
 /** Regeneration (SHOPPING_LIST_SPEC.md section 7). */
 public object ShoppingListMerge {
-
-    /** Unit factors are rounded (1 cup is not exactly 16 tbsp in ml), so allow 0.1%. */
-    private const val TOLERANCE = 1e-3
 
     /**
      * Merges freshly [aggregated] items into the [existing] list:
@@ -69,29 +67,13 @@ public object ShoppingListMerge {
      */
     public fun needsMore(old: List<QuantityLine>, new: List<QuantityLine>): Boolean =
         new.any { line ->
-            val match = old.firstOrNull { sameKind(it, line) }
+            val match = old.firstOrNull { QuantityMath.sameKind(it, line) }
             when {
-                match != null -> amountInBase(line) > amountInBase(match) * (1 + TOLERANCE)
+                match != null -> QuantityMath.inBase(line) > QuantityMath.inBase(match) * (1 + QuantityMath.TOLERANCE)
                 // Bought "to taste" with no amount: any amount now is a new ask.
                 else -> true
             }
         }
-
-    private fun sameKind(a: QuantityLine, b: QuantityLine): Boolean {
-        val ua = a.unit
-        val ub = b.unit
-        return when {
-            ua == null || ua.isPlainCount -> ub == null || ub.isPlainCount
-            ub == null || ub.isPlainCount -> false
-            ua.isConvertible && ub.isConvertible -> ua.dimension == ub.dimension
-            else -> ua.id == ub.id
-        }
-    }
-
-    private fun amountInBase(line: QuantityLine): Double {
-        val unit = line.unit
-        return if (unit != null && unit.isConvertible) line.quantity * unit.toBase!! else line.quantity
-    }
 }
 
 /** One aisle's items; [aisle] is null for the "Other" group. */
