@@ -1,0 +1,31 @@
+package com.spockledorf.wellprovisioned.domain.repository
+
+import com.spockledorf.wellprovisioned.domain.model.ShoppingItem
+import com.spockledorf.wellprovisioned.domain.model.ShoppingList
+import com.spockledorf.wellprovisioned.domain.model.ShoppingStatus
+import kotlinx.coroutines.flow.Flow
+
+/**
+ * Persistence for the saved shopping list. Generation and the regeneration merge
+ * (SHOPPING_LIST_SPEC.md section 7) come in M5 on top of this.
+ */
+public interface ShoppingListRepository {
+    /** The most recently generated list, or null if there is none. */
+    public fun observeCurrentList(): Flow<ShoppingList?>
+
+    public fun observeItems(listId: String): Flow<List<ShoppingItem>>
+
+    public suspend fun items(listId: String): List<ShoppingItem>
+
+    /** Saves [list] and replaces all of its items with [items], in one transaction. */
+    public suspend fun replaceList(list: ShoppingList, items: List<ShoppingItem>)
+
+    public suspend fun setStatus(itemId: String, status: ShoppingStatus)
+
+    public suspend fun addManualItem(listId: String, name: String): Result<ShoppingItem>
+
+    public suspend fun deleteItem(itemId: String)
+
+    /** Removes BOUGHT items from the list. Returns how many were removed. */
+    public suspend fun clearBought(listId: String): Int
+}

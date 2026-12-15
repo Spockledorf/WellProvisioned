@@ -1,0 +1,18 @@
+package com.spockledorf.wellprovisioned.domain.repository
+
+import com.spockledorf.wellprovisioned.domain.model.MealPlanEntry
+import com.spockledorf.wellprovisioned.domain.model.MealSlot
+import java.time.LocalDate
+import kotlinx.coroutines.flow.Flow
+
+public interface MealPlanRepository {
+    /** Entries from [start] to [end] inclusive, by date then slot. */
+    public fun observeEntries(start: LocalDate, end: LocalDate): Flow<List<MealPlanEntry>>
+
+    public suspend fun entries(start: LocalDate, end: LocalDate): List<MealPlanEntry>
+
+    /** Puts [entry] in its (date, slot), replacing whatever was there. */
+    public suspend fun setEntry(entry: MealPlanEntry)
+
+    public suspend fun clearSlot(date: LocalDate, slot: MealSlot)
+}

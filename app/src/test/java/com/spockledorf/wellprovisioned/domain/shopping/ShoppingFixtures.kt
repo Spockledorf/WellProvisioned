@@ -3,7 +3,7 @@ package com.spockledorf.wellprovisioned.domain.shopping
 import com.spockledorf.wellprovisioned.domain.SeedUnits
 import com.spockledorf.wellprovisioned.domain.model.MealEntryType
 import com.spockledorf.wellprovisioned.domain.model.MealSlot
-import com.spockledorf.wellprovisioned.domain.model.PlanEntry
+import com.spockledorf.wellprovisioned.domain.model.MealPlanEntry
 import com.spockledorf.wellprovisioned.domain.quantity.QuantityFormatter
 import java.time.LocalDate
 
@@ -45,7 +45,7 @@ object ShoppingFixtures {
         type: MealEntryType = MealEntryType.RECIPE,
         recipeId: String? = null,
         servings: Int? = null,
-    ): PlanEntry = PlanEntry(
+    ): MealPlanEntry = MealPlanEntry(
         date = MONDAY.plusDays(day.toLong()),
         slot = MealSlot.DINNER,
         type = type,

@@ -15,6 +15,7 @@ public data class UnitDef(
     val dimension: Dimension,
     val toBase: Double? = null,
     val system: UnitSystem? = null,
+    val isBuiltIn: Boolean = false,
 ) {
     /** True for "each" and similar: the amount is a plain count ("2 eggs"). */
     public val isPlainCount: Boolean get() = abbr.isBlank()

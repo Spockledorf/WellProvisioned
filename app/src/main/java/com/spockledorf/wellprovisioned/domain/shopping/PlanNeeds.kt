@@ -1,7 +1,7 @@
 package com.spockledorf.wellprovisioned.domain.shopping
 
 import com.spockledorf.wellprovisioned.domain.model.MealEntryType
-import com.spockledorf.wellprovisioned.domain.model.PlanEntry
+import com.spockledorf.wellprovisioned.domain.model.MealPlanEntry
 import java.time.LocalDate
 
 /** Turns plan entries into scaled [IngredientNeed]s (spec section 2). */
@@ -13,7 +13,7 @@ public object PlanNeeds {
      * missing from [recipesById], contribute nothing.
      */
     public fun needsFor(
-        entries: List<PlanEntry>,
+        entries: List<MealPlanEntry>,
         recipesById: Map<String, ShoppingRecipe>,
         dates: ClosedRange<LocalDate>? = null,
     ): List<IngredientNeed> = entries
@@ -35,7 +35,7 @@ public object PlanNeeds {
         }
 
     /** (override ?: servings) / servings, or 1.0 when the recipe has no usable servings. */
-    public fun scaleFactor(recipe: ShoppingRecipe, entry: PlanEntry): Double {
+    public fun scaleFactor(recipe: ShoppingRecipe, entry: MealPlanEntry): Double {
         val servings = recipe.servings?.takeIf { it > 0 } ?: return 1.0
         val wanted = entry.servingsOverride?.takeIf { it > 0 } ?: servings
         return wanted.toDouble() / servings
