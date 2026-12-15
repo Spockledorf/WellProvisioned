@@ -240,4 +240,35 @@
     <string name="state_loading">Loading</string>
     <string name="state_error_title">Couldn\'t load this</string>
     <string name="state_error_message">Something went wrong reading your data. Close and reopen the app. If it keeps happening, restore a backup from Settings.</string>
+
+    <!-- Pantry -->
+    <string name="nav_pantry">Pantry</string>
+    <string name="pantry_title">Pantry</string>
+    <string name="pantry_add">Add to pantry</string>
+    <string name="pantry_empty_title">Nothing in the pantry yet</string>
+    <string name="pantry_empty_message">Add what you keep at home, like flour or rice. The shopping list will ask only for what\'s missing. Mark staples like salt as \"Always have\" to keep them off the list.</string>
+    <string name="pantry_other_aisle">Other</string>
+    <string name="pantry_always_have">Always have</string>
+    <string name="pantry_some">Some</string>
+    <string name="pantry_delete">Delete %1$s</string>
+    <string name="pantry_deleted">Deleted %1$s</string>
+    <string name="pantry_save_failed">Couldn\'t save that. Try again.</string>
+    <string name="pantry_dialog_add">Add to pantry</string>
+    <string name="pantry_dialog_edit">Edit pantry item</string>
+    <string name="pantry_name">Name</string>
+    <string name="pantry_name_missing">Enter a name.</string>
+    <string name="pantry_amount">Amount (optional)</string>
+    <!-- Typed amounts: "1/2" as people type it, not the ½ character. -->
+    <string name="pantry_amount_hint" tools:ignore="TypographyFractions">e.g. 2 or 1 1/2</string>
+    <string name="pantry_amount_invalid" tools:ignore="TypographyFractions">Use a number like 2, 1/2 or 1.5.</string>
+    <string name="pantry_always_have_summary">Never put this on the shopping list</string>
+    <string name="pantry_unit_button">Unit: %1$s</string>
+    <string name="pantry_save">Save</string>
+    <string name="pantry_cancel">Cancel</string>
+    <plurals name="shop_moved_to_pantry">
+        <item quantity="one">Moved %1$d item to the pantry</item>
+        <item quantity="other">Moved %1$d items to the pantry</item>
+    </plurals>
+    <string name="shop_move_to_pantry">Move checked items to pantry</string>
+    <string name="shop_move_failed">Couldn\'t move the items. Nothing was changed.</string>
 </resources>

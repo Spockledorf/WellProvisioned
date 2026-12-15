@@ -37,6 +37,9 @@ public data class RecipeEditorRoute(
 )
 
 @Serializable
+public data object PantryRoute
+
+@Serializable
 public data object ShopRoute
 
 /** Settings, opened from the tabs' menus; not a tab itself. */

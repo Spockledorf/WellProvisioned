@@ -2,6 +2,7 @@ package com.spockledorf.wellprovisioned.ui.shop
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.spockledorf.wellprovisioned.data.pantry.PantryStocker
 import com.spockledorf.wellprovisioned.data.shopping.ShoppingListGenerator
 import com.spockledorf.wellprovisioned.domain.model.ShoppingItem
 import com.spockledorf.wellprovisioned.domain.model.ShoppingList
@@ -54,6 +55,10 @@ public sealed interface ShopEvent {
     public data class ClearedChecked(val count: Int) : ShopEvent
 
     public data object AddFailed : ShopEvent
+
+    public data class MovedToPantry(val count: Int) : ShopEvent
+
+    public data object MoveFailed : ShopEvent
 }
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -61,6 +66,7 @@ public sealed interface ShopEvent {
 public class ShopViewModel @Inject constructor(
     private val shopping: ShoppingListRepository,
     private val generator: ShoppingListGenerator,
+    private val stocker: PantryStocker,
     private val settings: SettingsRepository,
     referenceData: ReferenceDataRepository,
     private val clock: Clock,
@@ -69,6 +75,7 @@ public class ShopViewModel @Inject constructor(
     private val generating = MutableStateFlow(false)
     private val events = Channel<ShopEvent>(Channel.BUFFERED)
     private var lastRemoved: List<ShoppingItem> = emptyList()
+    private var lastMoved: PantryStocker.Moved? = null
 
     public val eventFlow: Flow<ShopEvent> = events.receiveAsFlow()
 
@@ -122,6 +129,26 @@ public class ShopViewModel @Inject constructor(
             lastRemoved = bought
             events.send(ShopEvent.ClearedChecked(bought.size))
         }
+    }
+
+    /** Adds the checked items to the pantry and takes them off the list (docs/PLAN.md, M7). */
+    public fun moveCheckedToPantry() {
+        val list = uiState.value.list ?: return
+        viewModelScope.launch {
+            stocker.moveBought(list.id)
+                .onSuccess { moved ->
+                    if (moved.count == 0) return@onSuccess
+                    lastMoved = moved
+                    events.send(ShopEvent.MovedToPantry(moved.count))
+                }
+                .onFailure { events.send(ShopEvent.MoveFailed) }
+        }
+    }
+
+    public fun undoMove() {
+        val moved = lastMoved ?: return
+        lastMoved = null
+        viewModelScope.launch { stocker.undo(moved) }
     }
 
     public fun undoRemove() {

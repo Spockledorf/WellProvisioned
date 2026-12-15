@@ -115,6 +115,15 @@ public fun ShopScreen(onOpenSettings: () -> Unit, viewModel: ShopViewModel = hil
                 )
                 ShopEvent.GenerateFailed -> snackbarHostState.showSnackbar(resources.getString(R.string.shop_generate_failed))
                 ShopEvent.AddFailed -> snackbarHostState.showSnackbar(resources.getString(R.string.shop_add_failed))
+                ShopEvent.MoveFailed -> snackbarHostState.showSnackbar(resources.getString(R.string.shop_move_failed))
+                is ShopEvent.MovedToPantry -> {
+                    val result = snackbarHostState.showSnackbar(
+                        resources.getQuantityString(R.plurals.shop_moved_to_pantry, event.count, event.count),
+                        actionLabel = resources.getString(R.string.action_undo),
+                        duration = SnackbarDuration.Long,
+                    )
+                    if (result == SnackbarResult.ActionPerformed) viewModel.undoMove()
+                }
                 is ShopEvent.Removed -> {
                     val result = snackbarHostState.showSnackbar(
                         resources.getString(R.string.shop_removed, event.name),
@@ -153,6 +162,7 @@ public fun ShopScreen(onOpenSettings: () -> Unit, viewModel: ShopViewModel = hil
             onRefresh = viewModel::refresh,
             onMakeForThisWeek = viewModel::makeForThisWeek,
             onClearChecked = viewModel::clearChecked,
+            onMoveToPantry = viewModel::moveCheckedToPantry,
             onOpenSettings = onOpenSettings,
             onShare = {
                 val text = ShoppingListText.format(shareTitle.orEmpty(), state.sections, otherAisle, plusSome)
@@ -171,6 +181,7 @@ public data class ShopActions(
     val onRefresh: () -> Unit = {},
     val onMakeForThisWeek: () -> Unit = {},
     val onClearChecked: () -> Unit = {},
+    val onMoveToPantry: () -> Unit = {},
     val onShare: () -> Unit = {},
     val onOpenSettings: () -> Unit = {},
 )
@@ -212,6 +223,11 @@ public fun ShopContent(
                     }
                     OverflowMenu(
                         listOfNotNull(
+                            MenuEntry(
+                                stringResource(R.string.shop_move_to_pantry),
+                                enabled = state.sections.boughtCount > 0,
+                                onClick = actions.onMoveToPantry,
+                            ).takeIf { state.list != null },
                             MenuEntry(
                                 stringResource(R.string.shop_clear_checked),
                                 enabled = state.sections.boughtCount > 0,

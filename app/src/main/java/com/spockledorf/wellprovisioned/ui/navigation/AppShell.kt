@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.DateRange
+import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.ShoppingCart
 import androidx.compose.material3.Icon
 import androidx.compose.material3.NavigationBar
@@ -27,6 +28,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.spockledorf.wellprovisioned.R
+import com.spockledorf.wellprovisioned.ui.pantry.PantryScreen
 import com.spockledorf.wellprovisioned.ui.plan.planGraph
 import com.spockledorf.wellprovisioned.ui.recipes.recipesGraph
 import com.spockledorf.wellprovisioned.ui.settings.SettingsScreen
@@ -42,10 +44,11 @@ private enum class TopLevelDestination(
 ) {
     PLAN(PlanGraph, PlanGraph::class, R.string.nav_plan, Icons.Filled.DateRange),
     RECIPES(RecipesGraph, RecipesGraph::class, R.string.nav_recipes, Icons.AutoMirrored.Filled.List),
+    PANTRY(PantryRoute, PantryRoute::class, R.string.nav_pantry, Icons.Filled.Home),
     SHOP(ShopRoute, ShopRoute::class, R.string.nav_shop, Icons.Filled.ShoppingCart),
 }
 
-/** Bottom-navigation shell with the three top-level destinations: Plan, Recipes, Shop. */
+/** Bottom-navigation shell with the four top-level destinations: Plan, Recipes, Pantry, Shop. */
 @Composable
 public fun WellProvisionedAppShell(modifier: Modifier = Modifier) {
     val navController = rememberNavController()
@@ -85,6 +88,7 @@ public fun WellProvisionedAppShell(modifier: Modifier = Modifier) {
             val openSettings = { navController.navigate(SettingsRoute) { launchSingleTop = true } }
             planGraph(navController, onOpenShop = { navController.navigateToTab(ShopRoute) }, onOpenSettings = openSettings)
             recipesGraph(navController, onOpenSettings = openSettings)
+            composable<PantryRoute> { PantryScreen(onOpenSettings = openSettings) }
             composable<ShopRoute> { ShopScreen(onOpenSettings = openSettings) }
             composable<SettingsRoute> { SettingsScreen(onBack = { navController.navigateUp() }) }
         }

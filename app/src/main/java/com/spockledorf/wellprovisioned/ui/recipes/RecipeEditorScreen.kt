@@ -60,6 +60,8 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.spockledorf.wellprovisioned.R
+import com.spockledorf.wellprovisioned.ui.components.Picker
+import com.spockledorf.wellprovisioned.ui.components.UnitPicker
 import com.spockledorf.wellprovisioned.domain.model.Category
 import com.spockledorf.wellprovisioned.domain.model.UnitDef
 import com.spockledorf.wellprovisioned.domain.recipes.DirectionForm
@@ -381,47 +383,6 @@ private fun NumberInput(
     )
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun <T> Picker(
-    label: String,
-    selectedLabel: String,
-    options: List<Pair<T, String>>,
-    onSelected: (T) -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    var expanded by remember { mutableStateOf(false) }
-    ExposedDropdownMenuBox(expanded = expanded, onExpandedChange = { expanded = it }, modifier = modifier) {
-        OutlinedTextField(
-            value = selectedLabel,
-            onValueChange = {},
-            readOnly = true,
-            singleLine = true,
-            label = { Text(label) },
-            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded) },
-            modifier = Modifier
-                .fillMaxWidth()
-                .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable),
-        )
-        DropdownMenu(
-            expanded = expanded,
-            onDismissRequest = { expanded = false },
-            modifier = Modifier.exposedDropdownSize(),
-        ) {
-            options.forEach { (value, text) ->
-                DropdownMenuItem(
-                    text = { Text(text) },
-                    onClick = {
-                        expanded = false
-                        onSelected(value)
-                    },
-                    contentPadding = ExposedDropdownMenuDefaults.ItemContentPadding,
-                )
-            }
-        }
-    }
-}
-
 @Composable
 private fun CategoryPicker(selectedId: String?, categories: List<Category>, onSelected: (String?) -> Unit) {
     val none = stringResource(R.string.editor_category_none)
@@ -430,28 +391,6 @@ private fun CategoryPicker(selectedId: String?, categories: List<Category>, onSe
         selectedLabel = categories.firstOrNull { it.id == selectedId }?.name ?: none,
         options = listOf<Pair<String?, String>>(null to none) + categories.map { it.id to it.name },
         onSelected = onSelected,
-    )
-}
-
-private fun UnitDef.shortLabel(): String = abbr.ifBlank { singular }
-
-private fun UnitDef.menuLabel(): String =
-    if (abbr.isBlank() || abbr == singular) singular else "$singular ($abbr)"
-
-@Composable
-private fun UnitPicker(
-    selectedId: String?,
-    units: List<UnitDef>,
-    onSelected: (String?) -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val none = stringResource(R.string.editor_unit_none)
-    Picker(
-        label = stringResource(R.string.editor_unit),
-        selectedLabel = units.firstOrNull { it.id == selectedId }?.shortLabel() ?: none,
-        options = listOf<Pair<String?, String>>(null to none) + units.map { it.id to it.menuLabel() },
-        onSelected = onSelected,
-        modifier = modifier,
     )
 }
 

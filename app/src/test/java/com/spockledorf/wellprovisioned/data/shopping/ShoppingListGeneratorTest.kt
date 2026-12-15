@@ -3,6 +3,7 @@ package com.spockledorf.wellprovisioned.data.shopping
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.spockledorf.wellprovisioned.data.db.DatabaseTest
+import com.spockledorf.wellprovisioned.data.pantry.PantryStocker
 import com.spockledorf.wellprovisioned.data.prefs.DataStoreSettingsRepository
 import com.spockledorf.wellprovisioned.data.repo.RoomIngredientRepository
 import com.spockledorf.wellprovisioned.data.repo.RoomMealPlanRepository
@@ -21,6 +22,7 @@ import com.spockledorf.wellprovisioned.domain.model.ShoppingStatus
 import com.spockledorf.wellprovisioned.domain.model.UnitPreference
 import com.spockledorf.wellprovisioned.domain.plan.DateRange
 import com.spockledorf.wellprovisioned.domain.quantity.QuantityFormatter
+import com.spockledorf.wellprovisioned.domain.quantity.QuantityLine
 import com.spockledorf.wellprovisioned.domain.shopping.ShoppingListText
 import com.spockledorf.wellprovisioned.domain.shopping.arrangeShoppingList
 import java.io.File
@@ -117,6 +119,38 @@ class ShoppingListGeneratorTest : DatabaseTest() {
         // Some milk at home, amount unknown: on the list, under "Already have".
         assertEquals(ShoppingStatus.HAVE_AT_HOME, items.getValue("Milk").status)
         assertEquals(ShoppingStatus.NEED, items.getValue("Egg").status)
+    }
+
+    @Test
+    fun movingCheckedItemsToThePantryKeepsThemOffTheList() = runTest {
+        val generator = setUp()
+        pantry.save(PantryItem(id = "s", key = "", displayName = "Salt", alwaysHave = true)).getOrThrow()
+        generator.generate(week).getOrThrow()
+        val listId = shopping.observeCurrentList().first()!!.id
+        val before = currentItems().associateBy { it.displayName }
+        assertFalse("Salt" in before)
+        shopping.setStatus(before.getValue("All-purpose flour").id, ShoppingStatus.BOUGHT)
+        shopping.setStatus(before.getValue("Milk").id, ShoppingStatus.BOUGHT)
+        val stocker = PantryStocker(db, pantry, shopping, clock)
+
+        val moved = stocker.moveBought(listId).getOrThrow()
+
+        assertEquals(2, moved.count)
+        val stock = pantry.items().associateBy { it.displayName }
+        assertEquals("1 cup", QuantityFormatter.format(QuantityLine(stock.getValue("All-purpose flour").quantity!!, stock.getValue("All-purpose flour").unit)))
+        assertTrue(stock.getValue("Salt").alwaysHave)
+        assertFalse("Milk" in currentItems().map { it.displayName })
+
+        // Making the list again does not ask for them.
+        generator.generate(week).getOrThrow()
+        val after = currentItems().map { it.displayName }
+        assertFalse("All-purpose flour" in after)
+        assertFalse("Milk" in after)
+        assertTrue("Egg" in after)
+
+        // Undo puts the pantry and the list back.
+        stocker.undo(moved)
+        assertEquals(listOf("Salt"), pantry.items().map { it.displayName })
     }
 
     @Test

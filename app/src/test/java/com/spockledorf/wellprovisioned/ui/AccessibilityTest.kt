@@ -88,13 +88,17 @@ class AccessibilityTest {
     @Test
     fun everyScreenAtDoubleFontSize() = walkAllScreens(fontScale = 2f)
 
-    private fun walkAllScreens(fontScale: Float) {
+    private fun setShell(fontScale: Float) {
         compose.setContent {
             val density = LocalDensity.current
             CompositionLocalProvider(LocalDensity provides Density(density.density, fontScale)) {
                 WellProvisionedTheme { WellProvisionedAppShell() }
             }
         }
+    }
+
+    private fun walkAllScreens(fontScale: Float) {
+        setShell(fontScale)
         waitFor(hasText(text(R.string.nav_plan)) and isSelectable())
         check("Plan")
 
@@ -119,6 +123,10 @@ class AccessibilityTest {
         waitFor(SemanticsMatcher.expectValue(SemanticsProperties.ContentDescription, listOf(text(R.string.recipe_edit))))
         compose.onNodeWithContentDescription(text(R.string.action_back)).performClick()
 
+        compose.onNode(hasText(text(R.string.nav_pantry)) and isSelectable()).performClick()
+        waitFor(hasText(text(R.string.pantry_empty_title)))
+        check("Pantry")
+
         compose.onNode(hasText(text(R.string.nav_shop)) and isSelectable()).performClick()
         waitFor(hasText(text(R.string.shop_add_item)))
         check("Shop")
@@ -128,6 +136,27 @@ class AccessibilityTest {
         waitFor(hasText(text(R.string.settings_backup)))
         check("Settings")
 
+        assertTrue("At font scale $fontScale:\n" + problems.joinToString("\n"), problems.isEmpty())
+    }
+
+    // Robolectric's default size: at w411dp-h891dp it never settles a dialog with a text field or
+    // a switch (see PantryFlowTest). The dialog is checked on its own here.
+    @Test
+    @Config(qualifiers = "w320dp-h470dp")
+    fun pantryDialogAtNormalFontSize() = pantryDialog(fontScale = 1f)
+
+    @Test
+    @Config(qualifiers = "w320dp-h470dp")
+    fun pantryDialogAtDoubleFontSize() = pantryDialog(fontScale = 2f)
+
+    private fun pantryDialog(fontScale: Float) {
+        setShell(fontScale)
+        waitFor(hasText(text(R.string.nav_pantry)) and isSelectable())
+        compose.onNode(hasText(text(R.string.nav_pantry)) and isSelectable()).performClick()
+        waitFor(hasText(text(R.string.pantry_add)))
+        compose.onNodeWithText(text(R.string.pantry_add)).performClick()
+        waitFor(hasText(text(R.string.pantry_always_have_summary)))
+        check("Pantry item dialog")
         assertTrue("At font scale $fontScale:\n" + problems.joinToString("\n"), problems.isEmpty())
     }
 
