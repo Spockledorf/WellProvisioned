@@ -1,4 +1,4 @@
-<resources>
+<resources xmlns:tools="http://schemas.android.com/tools">
     <string name="app_name">Well Provisioned</string>
 
     <!-- Bottom navigation -->
@@ -13,4 +13,97 @@
     <string name="recipes_empty_message">Your recipes will appear here, ready to plan into the week.</string>
     <string name="shop_empty_title">Your shopping list is empty</string>
     <string name="shop_empty_message">Plan some meals, then generate a list grouped by aisle.</string>
+
+    <!-- Common -->
+    <string name="action_back">Back</string>
+    <string name="action_undo">Undo</string>
+    <string name="action_save">Save</string>
+    <string name="action_more">More options</string>
+    <string name="action_clear_search">Clear search</string>
+
+    <!-- Recipe list -->
+    <string name="recipes_title">Recipes</string>
+    <string name="recipes_search_hint">Search recipes</string>
+    <string name="recipes_add">Add recipe</string>
+    <string name="recipes_filter_favorites">Favorites</string>
+    <string name="recipes_no_matches_title">No recipes match</string>
+    <string name="recipes_no_matches_message">Try other words, or clear the filters.</string>
+    <string name="recipes_clear_filters">Clear filters</string>
+    <string name="recipes_incomplete">Incomplete</string>
+    <string name="recipes_favorite">Favorite</string>
+    <string name="recipes_deleted">Deleted %1$s</string>
+    <string name="recipes_restore_failed">Couldn\'t restore the recipe</string>
+
+    <!-- Recipe detail -->
+    <string name="recipe_not_found">This recipe no longer exists.</string>
+    <string name="recipe_edit">Edit recipe</string>
+    <string name="recipe_duplicate">Duplicate</string>
+    <string name="recipe_delete">Delete</string>
+    <string name="recipe_add_favorite">Add to favorites</string>
+    <string name="recipe_remove_favorite">Remove from favorites</string>
+    <string name="recipe_copy_name">%1$s (copy)</string>
+    <string name="recipe_incomplete_hint">Incomplete: add at least one ingredient and one direction step.</string>
+    <string name="recipe_prep_minutes">Prep %1$d min</string>
+    <string name="recipe_cook_minutes">Cook %1$d min</string>
+    <plurals name="recipe_servings">
+        <item quantity="one">Serves %1$d</item>
+        <item quantity="other">Serves %1$d</item>
+    </plurals>
+    <plurals name="recipe_calories">
+        <item quantity="one">%1$d cal</item>
+        <item quantity="other">%1$d cal</item>
+    </plurals>
+    <string name="recipe_ingredients">Ingredients</string>
+    <string name="recipe_directions">Directions</string>
+    <string name="recipe_notes">Notes</string>
+    <string name="recipe_source">Source</string>
+    <string name="recipe_no_ingredients">No ingredients yet.</string>
+    <string name="recipe_no_directions">No directions yet.</string>
+    <string name="recipe_step_number">%1$d.</string>
+    <string name="recipe_step_description">Step %1$d: %2$s</string>
+
+    <!-- Recipe editor -->
+    <string name="editor_new_title">New recipe</string>
+    <string name="editor_edit_title">Edit recipe</string>
+    <string name="editor_close">Close editor</string>
+    <string name="editor_name">Name</string>
+    <string name="editor_category">Category</string>
+    <string name="editor_category_none">None</string>
+    <string name="editor_prep_minutes">Prep (min)</string>
+    <string name="editor_cook_minutes">Cook (min)</string>
+    <string name="editor_servings">Servings</string>
+    <string name="editor_calories">Calories</string>
+    <string name="editor_tags">Tags</string>
+    <string name="editor_tags_hint">Separate with commas</string>
+    <string name="editor_ingredients">Ingredients</string>
+    <string name="editor_amount">Amount</string>
+    <string name="editor_amount_hint" tools:ignore="TypographyFractions">e.g. 1 1/2</string>
+    <string name="editor_unit">Unit</string>
+    <string name="editor_unit_none">No unit</string>
+    <string name="editor_ingredient">Ingredient</string>
+    <string name="editor_prep_note">Prep note</string>
+    <string name="editor_prep_note_hint">e.g. minced</string>
+    <string name="editor_add_ingredient">Add ingredient</string>
+    <string name="editor_directions">Directions</string>
+    <string name="editor_step">Step %1$d</string>
+    <string name="editor_add_step">Add step</string>
+    <string name="editor_notes">Notes</string>
+    <string name="editor_source">Source link</string>
+    <string name="editor_move_up">Move %1$s up</string>
+    <string name="editor_move_down">Move %1$s down</string>
+    <string name="editor_remove">Remove %1$s</string>
+    <string name="editor_ingredient_row">ingredient %1$d</string>
+    <string name="editor_step_row">step %1$d</string>
+    <string name="editor_complete_hint">You can save just a name and finish the recipe later. It counts as complete once it has an ingredient and a step.</string>
+    <string name="editor_error_required">Required</string>
+    <string name="editor_error_whole_number">Enter a whole number</string>
+    <string name="editor_error_out_of_range">That number is out of range</string>
+    <string name="editor_error_amount" tools:ignore="TypographyFractions">Enter an amount like 2, 1/2, 1 1/2 or 0.5</string>
+    <string name="editor_error_ingredient_name">Add the ingredient\'s name</string>
+    <string name="editor_fix_errors">Fix the highlighted fields to save.</string>
+    <string name="editor_save_failed">Couldn\'t save the recipe. Try again.</string>
+    <string name="editor_discard_title">Discard changes?</string>
+    <string name="editor_discard_message">Your changes to this recipe will be lost.</string>
+    <string name="editor_discard">Discard</string>
+    <string name="editor_keep_editing">Keep editing</string>
 </resources>
