@@ -41,6 +41,10 @@ android {
     buildFeatures {
         compose = true
     }
+    sourceSets {
+        // The repo's seed/ folder is the single source of seed data; ship it as assets.
+        getByName("main").assets.srcDir(rootProject.file("seed"))
+    }
     testOptions {
         // Robolectric tests (Room, DataStore, seed assets) read merged resources and assets.
         unitTests.isIncludeAndroidResources = true
