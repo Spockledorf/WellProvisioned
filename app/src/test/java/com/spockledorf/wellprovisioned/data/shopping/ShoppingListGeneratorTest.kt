@@ -6,6 +6,7 @@ import com.spockledorf.wellprovisioned.data.db.DatabaseTest
 import com.spockledorf.wellprovisioned.data.prefs.DataStoreSettingsRepository
 import com.spockledorf.wellprovisioned.data.repo.RoomIngredientRepository
 import com.spockledorf.wellprovisioned.data.repo.RoomMealPlanRepository
+import com.spockledorf.wellprovisioned.data.repo.RoomPantryRepository
 import com.spockledorf.wellprovisioned.data.repo.RoomRecipeRepository
 import com.spockledorf.wellprovisioned.data.repo.RoomReferenceDataRepository
 import com.spockledorf.wellprovisioned.data.repo.RoomShoppingListRepository
@@ -15,6 +16,7 @@ import com.spockledorf.wellprovisioned.data.seed.SeedSource
 import com.spockledorf.wellprovisioned.domain.model.MealEntryType
 import com.spockledorf.wellprovisioned.domain.model.MealPlanEntry
 import com.spockledorf.wellprovisioned.domain.model.MealSlot
+import com.spockledorf.wellprovisioned.domain.model.PantryItem
 import com.spockledorf.wellprovisioned.domain.model.ShoppingStatus
 import com.spockledorf.wellprovisioned.domain.model.UnitPreference
 import com.spockledorf.wellprovisioned.domain.plan.DateRange
@@ -28,6 +30,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -52,6 +55,7 @@ class ShoppingListGeneratorTest : DatabaseTest() {
     private val referenceData by lazy { RoomReferenceDataRepository(db.referenceDataDao()) }
     private val plan by lazy { RoomMealPlanRepository(db, clock) }
     private val shopping by lazy { RoomShoppingListRepository(db, referenceData, clock) }
+    private val pantry by lazy { RoomPantryRepository(db, referenceData, clock) }
 
     private suspend fun TestScope.setUp(): ShoppingListGenerator {
         settings = DataStoreSettingsRepository(
@@ -61,7 +65,7 @@ class ShoppingListGeneratorTest : DatabaseTest() {
         val seeder = ReferenceDataSeeder(db.referenceDataDao(), settings, files)
         SampleDataLoader(seeder, referenceData, recipes, plan, files).load(monday)
         return ShoppingListGenerator(
-            plan, recipes, RoomIngredientRepository(db.ingredientDao()), referenceData, settings, shopping, clock,
+            plan, recipes, RoomIngredientRepository(db.ingredientDao()), referenceData, settings, shopping, pantry, clock,
         )
     }
 
@@ -94,6 +98,25 @@ class ShoppingListGeneratorTest : DatabaseTest() {
         assertEquals(monday to monday.plusDays(6), list.startDate to list.endDate)
         val text = ShoppingListText.format("List", sections, "Other", "plus some")
         assertTrue(text, text.contains("DAIRY & EGGS\n[ ] Egg: 1 large\n[ ] Milk: 1 cup"))
+    }
+
+    @Test
+    fun thePantryComesOffTheList() = runTest {
+        val generator = setUp()
+        val cup = referenceData.unitCatalog().byId("cup")
+        pantry.save(PantryItem(id = "f", key = "", displayName = "All-purpose flour", quantity = 0.5, unit = cup)).getOrThrow()
+        pantry.save(PantryItem(id = "s", key = "", displayName = "Salt", alwaysHave = true)).getOrThrow()
+        pantry.save(PantryItem(id = "m", key = "", displayName = "Milk")).getOrThrow()
+
+        generator.generate(week).getOrThrow()
+
+        val items = currentItems().associateBy { it.displayName }
+        assertFalse("Salt" in items)
+        // The sample week needs 1 cup; half a cup is at home.
+        assertEquals("1/2 cup", QuantityFormatter.format(items.getValue("All-purpose flour").lines.single()))
+        // Some milk at home, amount unknown: on the list, under "Already have".
+        assertEquals(ShoppingStatus.HAVE_AT_HOME, items.getValue("Milk").status)
+        assertEquals(ShoppingStatus.NEED, items.getValue("Egg").status)
     }
 
     @Test

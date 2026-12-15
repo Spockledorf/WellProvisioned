@@ -6,6 +6,7 @@ import com.spockledorf.wellprovisioned.data.db.DatabaseTest
 import com.spockledorf.wellprovisioned.data.prefs.DataStoreSettingsRepository
 import com.spockledorf.wellprovisioned.data.repo.RoomIngredientRepository
 import com.spockledorf.wellprovisioned.data.repo.RoomMealPlanRepository
+import com.spockledorf.wellprovisioned.data.repo.RoomPantryRepository
 import com.spockledorf.wellprovisioned.data.repo.RoomRecipeRepository
 import com.spockledorf.wellprovisioned.data.repo.RoomReferenceDataRepository
 import com.spockledorf.wellprovisioned.data.repo.RoomShoppingListRepository
@@ -71,7 +72,8 @@ class BackupRoundTripTest : DatabaseTest() {
         ).getOrThrow()
         recipes.setFavorite(SampleDataLoader.recipeId("Easy Pancakes"), true)
         ShoppingListGenerator(
-            plan, recipes, RoomIngredientRepository(db.ingredientDao()), reference, settings, shopping, clock,
+            plan, recipes, RoomIngredientRepository(db.ingredientDao()), reference, settings, shopping,
+            RoomPantryRepository(db, reference, clock), clock,
         ).generate(DateRange(monday, monday.plusDays(6))).getOrThrow()
         val listId = shopping.observeCurrentList().first()!!.id
         shopping.setStatus(shopping.items(listId).first().id, ShoppingStatus.BOUGHT)

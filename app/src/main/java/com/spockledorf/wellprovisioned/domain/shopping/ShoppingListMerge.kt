@@ -18,13 +18,15 @@ public object ShoppingListMerge {
      * Merges freshly [aggregated] items into the [existing] list:
      * generated items are matched by key and keep their id and status; items no longer needed
      * are dropped unless BOUGHT; manual items are left alone; a BOUGHT item that now needs more
-     * goes back to NEED.
+     * goes back to NEED. New items whose key is in [startAtHome] (the pantry has some) start as
+     * HAVE_AT_HOME.
      */
     public fun merge(
         existing: List<ShoppingItem>,
         aggregated: List<AggregatedItem>,
         listId: String,
         placement: (String) -> IngredientPlacement?,
+        startAtHome: Set<String> = emptySet(),
         newId: () -> String = ::newId,
     ): List<ShoppingItem> {
         val manual = existing.filter { it.isManual }
@@ -35,6 +37,7 @@ public object ShoppingListMerge {
             val old = generated[fresh.ingredientKey]
             val place = placement(fresh.ingredientKey)
             val status = when {
+                old == null && fresh.ingredientKey in startAtHome -> ShoppingStatus.HAVE_AT_HOME
                 old == null -> ShoppingStatus.NEED
                 old.status == ShoppingStatus.BOUGHT &&
                     needsMore(old.lines, fresh.lines) -> ShoppingStatus.NEED
