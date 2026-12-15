@@ -72,12 +72,14 @@ public fun RecipeDetailScreen(
     val resources = LocalResources.current
     val snackbarHostState = remember { SnackbarHostState() }
     CookedItHost(viewModel.cooking, snackbarHostState)
+    AddToPlanHost(viewModel.planning, snackbarHostState)
 
     RecipeDetailContent(
         state = state,
         snackbarHostState = snackbarHostState,
         actions = RecipeDetailActions(
             onCooked = viewModel::startCooking,
+            onAddToPlan = viewModel::startPlanning,
             onBack = onBack,
             onEdit = { onEdit(viewModel.recipeId) },
             onToggleFavorite = viewModel::toggleFavorite,
@@ -96,6 +98,7 @@ public data class RecipeDetailActions(
     val onDelete: () -> Unit = {},
     /** "Cooked it: update pantry". */
     val onCooked: () -> Unit = {},
+    val onAddToPlan: () -> Unit = {},
 )
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -156,6 +159,13 @@ private fun DetailActions(recipe: Recipe, actions: RecipeDetailActions) {
             Icon(Icons.Filled.MoreVert, contentDescription = stringResource(R.string.action_more))
         }
         DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+            DropdownMenuItem(
+                text = { Text(stringResource(R.string.add_to_plan)) },
+                onClick = {
+                    menuOpen = false
+                    actions.onAddToPlan()
+                },
+            )
             DropdownMenuItem(
                 text = { Text(stringResource(R.string.recipe_cooked_it)) },
                 onClick = {

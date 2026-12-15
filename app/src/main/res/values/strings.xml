@@ -350,4 +350,15 @@
         <item quantity="other">%1$s · %2$d servings</item>
     </plurals>
     <string name="cook_mode_start">Cook</string>
+
+    <!-- Recipe: add to plan (M9) -->
+    <string name="add_to_plan">Add to plan</string>
+    <string name="add_to_plan_add">Add</string>
+    <string name="add_to_plan_replace">Replace</string>
+    <string name="add_to_plan_earlier">Earlier day</string>
+    <string name="add_to_plan_later">Later day</string>
+    <string name="add_to_plan_replaces">Replaces %1$s</string>
+    <string name="add_to_plan_replaces_other">Replaces what is planned there</string>
+    <string name="add_to_plan_done">Planned for %1$s, %2$s</string>
+    <string name="add_to_plan_failed">Couldn\'t add it to the plan. Try again.</string>
 </resources>

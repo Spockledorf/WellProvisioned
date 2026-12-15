@@ -40,6 +40,7 @@ import com.spockledorf.wellprovisioned.domain.repository.ReferenceDataRepository
 import com.spockledorf.wellprovisioned.domain.repository.ShoppingListRepository
 import com.spockledorf.wellprovisioned.ui.navigation.WellProvisionedAppShell
 import com.spockledorf.wellprovisioned.ui.plan.PlanTags
+import com.spockledorf.wellprovisioned.ui.recipes.AddToPlanTags
 import com.spockledorf.wellprovisioned.ui.recipes.CookTags
 import com.spockledorf.wellprovisioned.ui.shop.ShopTags
 import com.spockledorf.wellprovisioned.ui.theme.WellProvisionedTheme
@@ -199,6 +200,28 @@ class AccessibilityTest {
         compose.onNodeWithText(text(R.string.recipe_cooked_it)).performClick()
         waitFor(hasTestTag(CookTags.row("oil")))
         check("Cooked-it dialog")
+        assertTrue("At font scale $fontScale:\n" + problems.joinToString("\n"), problems.isEmpty())
+    }
+
+    @Test
+    @Config(qualifiers = "w320dp-h470dp")
+    fun addToPlanDialogAtNormalFontSize() = addToPlanDialog(fontScale = 1f)
+
+    @Test
+    @Config(qualifiers = "w320dp-h470dp")
+    fun addToPlanDialogAtDoubleFontSize() = addToPlanDialog(fontScale = 2f)
+
+    private fun addToPlanDialog(fontScale: Float) {
+        setShell(fontScale)
+        waitFor(hasText(text(R.string.nav_recipes)) and isSelectable())
+        compose.onNode(hasText(text(R.string.nav_recipes)) and isSelectable()).performClick()
+        waitFor(hasText("Easy Pancakes"))
+        compose.onNodeWithText("Easy Pancakes").performScrollTo().performClick()
+        waitFor(SemanticsMatcher.expectValue(SemanticsProperties.ContentDescription, listOf(text(R.string.action_more))))
+        compose.onNodeWithContentDescription(text(R.string.action_more)).performClick()
+        compose.onNodeWithText(text(R.string.add_to_plan)).performClick()
+        waitFor(hasTestTag(AddToPlanTags.DAY))
+        check("Add-to-plan dialog")
         assertTrue("At font scale $fontScale:\n" + problems.joinToString("\n"), problems.isEmpty())
     }
 

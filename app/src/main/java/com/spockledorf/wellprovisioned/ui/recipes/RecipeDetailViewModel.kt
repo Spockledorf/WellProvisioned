@@ -12,12 +12,14 @@ import com.spockledorf.wellprovisioned.domain.pantry.PantryUseKind
 import com.spockledorf.wellprovisioned.domain.pantry.amount
 import com.spockledorf.wellprovisioned.domain.quantity.QuantityFormatter
 import com.spockledorf.wellprovisioned.domain.quantity.QuantityLine
+import com.spockledorf.wellprovisioned.domain.repository.MealPlanRepository
 import com.spockledorf.wellprovisioned.domain.repository.RecipeRepository
 import com.spockledorf.wellprovisioned.domain.repository.ReferenceDataRepository
 import com.spockledorf.wellprovisioned.domain.repository.SettingsRepository
 import com.spockledorf.wellprovisioned.domain.shopping.ShoppingListAggregator
 import com.spockledorf.wellprovisioned.ui.navigation.RecipeDetailRoute
 import dagger.hilt.android.lifecycle.HiltViewModel
+import java.time.Clock
 import javax.inject.Inject
 import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.Job
@@ -61,8 +63,10 @@ public sealed interface RecipeDetailUiState {
 public class RecipeDetailViewModel @Inject constructor(
     private val recipes: RecipeRepository,
     private val referenceData: ReferenceDataRepository,
-    settings: SettingsRepository,
+    private val settings: SettingsRepository,
     private val cook: PantryCook,
+    plan: MealPlanRepository,
+    clock: Clock,
     savedStateHandle: SavedStateHandle,
 ) : ViewModel() {
 
@@ -96,6 +100,14 @@ public class RecipeDetailViewModel @Inject constructor(
 
     /** "Cooked it: update pantry" (M7). */
     public val cooking: CookSession = CookSession(cook, viewModelScope)
+
+    /** "Add to plan" (M9). */
+    public val planning: AddToPlanSession = AddToPlanSession(plan, recipes, settings, clock, viewModelScope)
+
+    public fun startPlanning() {
+        val loaded = uiState.value as? RecipeDetailUiState.Loaded ?: return
+        planning.start(recipeId, loaded.recipe.servings)
+    }
 
     public fun startCooking() {
         val loaded = uiState.value as? RecipeDetailUiState.Loaded ?: return
