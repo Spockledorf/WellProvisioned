@@ -71,7 +71,7 @@ ShoppingItem  (id, listId, key, ingredientId?, displayName, aisleId?, linesJson,
 
 ## Settings (DataStore, not Room)
 
-`weekStartDay` (default Monday), `visibleSlots` (default Breakfast, Lunch, Dinner; never empty), `unitSystemPreference` (US | METRIC, default US), `themeMode` (SYSTEM | LIGHT | DARK), `hasSeededReferenceData`. Unknown stored values fall back to the defaults.
+`weekStart` (stored under `week_start_day` as `TODAY` for a rolling week, or a day name such as `MONDAY`; default `TODAY`, the rolling 7 days of PLAN.md section 4), `visibleSlots` (default Breakfast, Lunch, Dinner; never empty), `unitSystemPreference` (US | METRIC, default US), `themeMode` (SYSTEM | LIGHT | DARK), `hasSeededReferenceData`. Unknown stored values fall back to the defaults.
 
 ## Seeding
 - Reference data (categories, units, aisles) is inserted on first run from `seed/reference_data.json`, which is packaged as an app asset. Inserts ignore existing rows, so user edits survive; `hasSeededReferenceData` is set only after a successful load.

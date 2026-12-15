@@ -117,9 +117,10 @@ Work in order. Each milestone ends with a green build, passing tests, and a shor
 - **Done when:** a user can enter the Spinach Feta Pizza recipe by hand and see it in the list and detail views.
 
 ### M4: Weekly plan
-- [ ] Week view and slot editor (recipe, note, leftovers, eating out)
-- [ ] Date range navigation; configurable week start
-- [ ] Copy last week
+- [x] Week view and slot editor (recipe, note, leftovers, eating out)
+- [x] Date range navigation; configurable week start
+- [x] Copy last week
+- Notes: the week starts today by default (rolling, like the spreadsheet's `=TODAY()`), or on a chosen weekday from the Plan menu, which also picks the meals shown (Settings screen comes later). Copy last week only fills empty slots and can be undone; clearing a slot can be undone too. Leftovers can name the earlier meal they come from. Picking a recipe fills the slot in one tap. "Add to plan" from a recipe and per-entry servings are not built yet. The done-when is covered by `PlanFlowTest`, which enters the whole sample week through the UI.
 - **Done when:** the sample week from `seed/sample_week.json` can be recreated in the UI.
 
 ### M5: Shopping list
