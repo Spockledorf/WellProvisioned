@@ -32,6 +32,8 @@ public data class ShoppingItem(
     val sourceRecipeIds: Set<String> = emptySet(),
     val createdAt: Long = 0L,
     val updatedAt: Long = 0L,
+    /** What it cost, once checked (M8); null when no price was entered. */
+    val price: Price? = null,
 ) {
     public companion object {
         public const val MANUAL_KEY_PREFIX: String = "manual:"
