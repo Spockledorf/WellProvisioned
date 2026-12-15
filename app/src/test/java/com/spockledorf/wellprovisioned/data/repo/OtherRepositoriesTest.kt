@@ -105,6 +105,31 @@ class OtherRepositoriesTest : RepositoryTest() {
     }
 
     @Test
+    fun clearedAndDeletedShoppingItemsCanBeRestored() = runTest {
+        shopping.replaceList(
+            ShoppingList("l1", day, day, generatedAt = 5L),
+            listOf(
+                ShoppingItem(id = "a", listId = "l1", key = "milk", displayName = "Milk", status = ShoppingStatus.BOUGHT),
+                ShoppingItem(id = "b", listId = "l1", key = "egg", displayName = "Egg"),
+            ),
+        )
+        val bought = shopping.items("l1").filter { it.status == ShoppingStatus.BOUGHT }
+        assertEquals(1, shopping.clearBought("l1"))
+        val egg = shopping.items("l1").single()
+        shopping.deleteItem(egg.id)
+        assertTrue(shopping.items("l1").isEmpty())
+
+        shopping.restoreItems(bought + egg)
+        shopping.restoreItems(bought) // already back: no duplicate, no crash
+        assertEquals(listOf("Egg", "Milk"), shopping.items("l1").map { it.displayName })
+        assertEquals(ShoppingStatus.BOUGHT, shopping.items("l1").single { it.id == "a" }.status)
+
+        // An item from a list that is no longer current is not restored.
+        shopping.restoreItems(listOf(egg.copy(id = "c", listId = "old")))
+        assertEquals(2, shopping.items("l1").size)
+    }
+
+    @Test
     fun shoppingListRoundTripsLinesStatusAndManualItems() = runTest {
         val list = ShoppingList("l1", day, day.plusDays(6), generatedAt = 5L)
         shopping.replaceList(

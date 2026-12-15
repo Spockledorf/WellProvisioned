@@ -14,6 +14,7 @@ import com.spockledorf.wellprovisioned.domain.repository.ShoppingListRepository
 import java.time.Clock
 import javax.inject.Inject
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -78,6 +79,16 @@ public class RoomShoppingListRepository @Inject constructor(
 
     override suspend fun deleteItem(itemId: String) {
         dao.deleteItem(itemId)
+    }
+
+    override suspend fun restoreItems(items: List<ShoppingItem>) {
+        if (items.isEmpty()) return
+        val now = clock.millis()
+        // Skip items whose list is gone or that are already back.
+        val listIds = items.map { it.listId }.toSet()
+        val present = listIds.flatMap { dao.items(it) }.mapTo(HashSet()) { it.id }
+        val listExists = dao.observeCurrentList().first()?.id
+        dao.insertItems(items.filter { it.id !in present && it.listId == listExists }.map { it.toEntity(now) })
     }
 
     override suspend fun clearBought(listId: String): Int = dao.deleteBought(listId)

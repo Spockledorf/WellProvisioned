@@ -1,0 +1,140 @@
+package com.spockledorf.wellprovisioned.data.shopping
+
+import androidx.datastore.preferences.core.PreferenceDataStoreFactory
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.spockledorf.wellprovisioned.data.db.DatabaseTest
+import com.spockledorf.wellprovisioned.data.prefs.DataStoreSettingsRepository
+import com.spockledorf.wellprovisioned.data.repo.RoomIngredientRepository
+import com.spockledorf.wellprovisioned.data.repo.RoomMealPlanRepository
+import com.spockledorf.wellprovisioned.data.repo.RoomRecipeRepository
+import com.spockledorf.wellprovisioned.data.repo.RoomReferenceDataRepository
+import com.spockledorf.wellprovisioned.data.repo.RoomShoppingListRepository
+import com.spockledorf.wellprovisioned.data.seed.ReferenceDataSeeder
+import com.spockledorf.wellprovisioned.data.seed.SampleDataLoader
+import com.spockledorf.wellprovisioned.data.seed.SeedSource
+import com.spockledorf.wellprovisioned.domain.model.MealEntryType
+import com.spockledorf.wellprovisioned.domain.model.MealPlanEntry
+import com.spockledorf.wellprovisioned.domain.model.MealSlot
+import com.spockledorf.wellprovisioned.domain.model.ShoppingStatus
+import com.spockledorf.wellprovisioned.domain.model.UnitPreference
+import com.spockledorf.wellprovisioned.domain.plan.DateRange
+import com.spockledorf.wellprovisioned.domain.quantity.QuantityFormatter
+import com.spockledorf.wellprovisioned.domain.shopping.ShoppingListText
+import com.spockledorf.wellprovisioned.domain.shopping.arrangeShoppingList
+import java.io.File
+import java.time.Clock
+import java.time.LocalDate
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+import org.junit.runner.RunWith
+
+/** M5's "done when", against the real seed files and an in-memory database. */
+@RunWith(AndroidJUnit4::class)
+class ShoppingListGeneratorTest : DatabaseTest() {
+
+    @get:Rule
+    val folder = TemporaryFolder()
+
+    private val files = SeedSource { name ->
+        listOf(File("../seed", name), File("seed", name)).firstOrNull { it.exists() }?.readText()
+    }
+    private val monday = LocalDate.of(2026, 12, 14)
+    private val week = DateRange(monday, monday.plusDays(6))
+    private val clock = Clock.systemUTC()
+
+    private lateinit var settings: DataStoreSettingsRepository
+    private val referenceData by lazy { RoomReferenceDataRepository(db.referenceDataDao()) }
+    private val plan by lazy { RoomMealPlanRepository(db, clock) }
+    private val shopping by lazy { RoomShoppingListRepository(db, referenceData, clock) }
+
+    private suspend fun TestScope.setUp(): ShoppingListGenerator {
+        settings = DataStoreSettingsRepository(
+            PreferenceDataStoreFactory.create(scope = backgroundScope) { File(folder.root, "s.preferences_pb") },
+        )
+        val recipes = RoomRecipeRepository(db, clock)
+        val seeder = ReferenceDataSeeder(db.referenceDataDao(), settings, files)
+        SampleDataLoader(seeder, referenceData, recipes, plan, files).load(monday)
+        return ShoppingListGenerator(
+            plan, recipes, RoomIngredientRepository(db.ingredientDao()), referenceData, settings, shopping, clock,
+        )
+    }
+
+    private suspend fun currentItems() = shopping.items(shopping.observeCurrentList().first()!!.id)
+
+    @Test
+    fun sampleWeekGivesAnAisleGroupedList() = runTest {
+        val generator = setUp()
+        val result = generator.generate(week).getOrThrow()
+        assertEquals(7, result.itemCount)
+
+        val sections = arrangeShoppingList(currentItems(), referenceData.observeAisles().first())
+        val byAisle = sections.aisles.associate { section ->
+            section.aisle?.name to section.items.map { "${it.displayName}: ${it.lines.joinToString { l -> QuantityFormatter.format(l) }}" }
+        }
+        assertEquals(
+            mapOf(
+                "Dairy & Eggs" to listOf("Egg: 1 large", "Milk: 1 cup"),
+                "Baking & Spices" to listOf(
+                    "All-purpose flour: 1 cup", "Baking powder: 2 tsp", "Salt: 1/2 tsp", "White sugar: 2 tbsp",
+                ),
+                "Oils, Sauces & Condiments" to listOf("Oil: 2 tbsp"),
+            ),
+            byAisle,
+        )
+        // Aisles come in store order.
+        assertEquals(listOf("Dairy & Eggs", "Baking & Spices", "Oils, Sauces & Condiments"), byAisle.keys.toList())
+
+        val list = shopping.observeCurrentList().first()!!
+        assertEquals(monday to monday.plusDays(6), list.startDate to list.endDate)
+        val text = ShoppingListText.format("List", sections, "Other", "plus some")
+        assertTrue(text, text.contains("DAIRY & EGGS\n[ ] Egg: 1 large\n[ ] Milk: 1 cup"))
+    }
+
+    @Test
+    fun editingThePlanThenRegeneratingKeepsCheckMarks() = runTest {
+        val generator = setUp()
+        generator.generate(week).getOrThrow()
+        val items = currentItems().associateBy { it.displayName }
+        shopping.setStatus(items.getValue("Milk").id, ShoppingStatus.BOUGHT)
+        shopping.setStatus(items.getValue("Salt").id, ShoppingStatus.HAVE_AT_HOME)
+        shopping.setStatus(items.getValue("Oil").id, ShoppingStatus.BOUGHT)
+        val listId = shopping.observeCurrentList().first()!!.id
+        shopping.addManualItem(listId, "Paper towels").getOrThrow()
+
+        // Plan pancakes a second time: every amount doubles.
+        val pancakes = SampleDataLoader.recipeId("Easy Pancakes")
+        plan.setEntry(MealPlanEntry(monday.plusDays(6), MealSlot.BREAKFAST, MealEntryType.RECIPE, recipeId = pancakes)).getOrThrow()
+        generator.generate(week).getOrThrow()
+
+        val after = currentItems().associateBy { it.displayName }
+        assertEquals(listId, shopping.observeCurrentList().first()!!.id)
+        assertEquals(items.getValue("Milk").id, after.getValue("Milk").id)
+        assertEquals("2 cups", QuantityFormatter.format(after.getValue("Milk").lines.single()))
+        // Bought 1 cup, now 2 are needed: back on the list.
+        assertEquals(ShoppingStatus.NEED, after.getValue("Milk").status)
+        assertEquals(ShoppingStatus.HAVE_AT_HOME, after.getValue("Salt").status)
+        assertEquals(ShoppingStatus.NEED, after.getValue("Oil").status)
+        assertTrue(after.getValue("Paper towels").isManual)
+
+        // Unplan everything: unbought generated items go, bought and manual items stay.
+        shopping.setStatus(after.getValue("Egg").id, ShoppingStatus.BOUGHT)
+        plan.entries(monday, monday.plusDays(6)).forEach { plan.clearSlot(it.date, it.slot) }
+        generator.generate(week).getOrThrow()
+        assertEquals(setOf("Egg", "Paper towels"), currentItems().map { it.displayName }.toSet())
+    }
+
+    @Test
+    fun metricPreferenceShowsMetricAmounts() = runTest {
+        val generator = setUp()
+        settings.setUnitPreference(UnitPreference.METRIC)
+        generator.generate(week).getOrThrow()
+        val milk = currentItems().single { it.displayName == "Milk" }
+        assertTrue(milk.lines.single().unit!!.isMetric)
+    }
+}

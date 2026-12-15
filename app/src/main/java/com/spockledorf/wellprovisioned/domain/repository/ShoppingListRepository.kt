@@ -7,7 +7,7 @@ import kotlinx.coroutines.flow.Flow
 
 /**
  * Persistence for the saved shopping list. Generation and the regeneration merge
- * (SHOPPING_LIST_SPEC.md section 7) come in M5 on top of this.
+ * (SHOPPING_LIST_SPEC.md section 7) live in ShoppingListGenerator on top of this.
  */
 public interface ShoppingListRepository {
     /** The most recently generated list, or null if there is none. */
@@ -25,6 +25,9 @@ public interface ShoppingListRepository {
     public suspend fun addManualItem(listId: String, name: String): Result<ShoppingItem>
 
     public suspend fun deleteItem(itemId: String)
+
+    /** Puts back items removed by [deleteItem] or [clearBought] (undo). */
+    public suspend fun restoreItems(items: List<ShoppingItem>)
 
     /** Removes BOUGHT items from the list. Returns how many were removed. */
     public suspend fun clearBought(listId: String): Int
