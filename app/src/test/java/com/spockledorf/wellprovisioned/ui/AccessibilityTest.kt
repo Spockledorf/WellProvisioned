@@ -12,6 +12,7 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.junit4.AndroidComposeTestRule
@@ -20,6 +21,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.rules.ActivityScenarioRule
@@ -28,9 +30,13 @@ import com.spockledorf.wellprovisioned.R
 import com.spockledorf.wellprovisioned.data.seed.SampleDataLoader
 import com.spockledorf.wellprovisioned.data.shopping.ShoppingListGenerator
 import com.spockledorf.wellprovisioned.domain.model.MealSlot
+import com.spockledorf.wellprovisioned.domain.model.PantryItem
 import com.spockledorf.wellprovisioned.domain.plan.WeekStart
+import com.spockledorf.wellprovisioned.domain.repository.PantryRepository
+import com.spockledorf.wellprovisioned.domain.repository.ReferenceDataRepository
 import com.spockledorf.wellprovisioned.ui.navigation.WellProvisionedAppShell
 import com.spockledorf.wellprovisioned.ui.plan.PlanTags
+import com.spockledorf.wellprovisioned.ui.recipes.CookTags
 import com.spockledorf.wellprovisioned.ui.theme.WellProvisionedTheme
 import dagger.hilt.android.testing.HiltAndroidRule
 import dagger.hilt.android.testing.HiltAndroidTest
@@ -66,6 +72,8 @@ class AccessibilityTest {
 
     @Inject lateinit var sampleData: SampleDataLoader
     @Inject lateinit var generator: ShoppingListGenerator
+    @Inject lateinit var pantry: PantryRepository
+    @Inject lateinit var referenceData: ReferenceDataRepository
 
     private val today = LocalDate.now()
     private val problems = mutableListOf<String>()
@@ -157,6 +165,33 @@ class AccessibilityTest {
         compose.onNodeWithText(text(R.string.pantry_add)).performClick()
         waitFor(hasText(text(R.string.pantry_always_have_summary)))
         check("Pantry item dialog")
+        assertTrue("At font scale $fontScale:\n" + problems.joinToString("\n"), problems.isEmpty())
+    }
+
+    @Test
+    @Config(qualifiers = "w320dp-h470dp")
+    fun cookedItDialogAtNormalFontSize() = cookedItDialog(fontScale = 1f)
+
+    @Test
+    @Config(qualifiers = "w320dp-h470dp")
+    fun cookedItDialogAtDoubleFontSize() = cookedItDialog(fontScale = 2f)
+
+    private fun cookedItDialog(fontScale: Float) {
+        runBlocking {
+            val cup = referenceData.unitCatalog().byId("cup")
+            pantry.save(PantryItem(id = "flour", key = "", displayName = "All-purpose flour", quantity = 3.0, unit = cup)).getOrThrow()
+            pantry.save(PantryItem(id = "oil", key = "", displayName = "Oil")).getOrThrow()
+        }
+        setShell(fontScale)
+        waitFor(hasText(text(R.string.nav_recipes)) and isSelectable())
+        compose.onNode(hasText(text(R.string.nav_recipes)) and isSelectable()).performClick()
+        waitFor(hasText("Easy Pancakes"))
+        compose.onNodeWithText("Easy Pancakes").performScrollTo().performClick()
+        waitFor(SemanticsMatcher.expectValue(SemanticsProperties.ContentDescription, listOf(text(R.string.action_more))))
+        compose.onNodeWithContentDescription(text(R.string.action_more)).performClick()
+        compose.onNodeWithText(text(R.string.recipe_cooked_it)).performClick()
+        waitFor(hasTestTag(CookTags.row("oil")))
+        check("Cooked-it dialog")
         assertTrue("At font scale $fontScale:\n" + problems.joinToString("\n"), problems.isEmpty())
     }
 

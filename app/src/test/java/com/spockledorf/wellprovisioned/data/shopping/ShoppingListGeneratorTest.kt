@@ -3,6 +3,7 @@ package com.spockledorf.wellprovisioned.data.shopping
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.spockledorf.wellprovisioned.data.db.DatabaseTest
+import com.spockledorf.wellprovisioned.data.pantry.PantryCook
 import com.spockledorf.wellprovisioned.data.pantry.PantryStocker
 import com.spockledorf.wellprovisioned.data.prefs.DataStoreSettingsRepository
 import com.spockledorf.wellprovisioned.data.repo.RoomIngredientRepository
@@ -20,6 +21,7 @@ import com.spockledorf.wellprovisioned.domain.model.MealSlot
 import com.spockledorf.wellprovisioned.domain.model.PantryItem
 import com.spockledorf.wellprovisioned.domain.model.ShoppingStatus
 import com.spockledorf.wellprovisioned.domain.model.UnitPreference
+import com.spockledorf.wellprovisioned.domain.pantry.PantryUseKind
 import com.spockledorf.wellprovisioned.domain.plan.DateRange
 import com.spockledorf.wellprovisioned.domain.quantity.QuantityFormatter
 import com.spockledorf.wellprovisioned.domain.quantity.QuantityLine
@@ -151,6 +153,37 @@ class ShoppingListGeneratorTest : DatabaseTest() {
         // Undo puts the pantry and the list back.
         stocker.undo(moved)
         assertEquals(listOf("Salt"), pantry.items().map { it.displayName })
+    }
+
+    @Test
+    fun cookingARecipeTakesWhatItUsedOutOfThePantry() = runTest {
+        setUp()
+        val cup = referenceData.unitCatalog().byId("cup")
+        pantry.save(PantryItem(id = "f", key = "", displayName = "All-purpose flour", quantity = 3.0, unit = cup)).getOrThrow()
+        pantry.save(PantryItem(id = "m", key = "", displayName = "Milk", quantity = 1.0, unit = cup)).getOrThrow()
+        pantry.save(PantryItem(id = "o", key = "", displayName = "Oil")).getOrThrow()
+        pantry.save(PantryItem(id = "s", key = "", displayName = "Salt", alwaysHave = true)).getOrThrow()
+        val cook = PantryCook(db, RoomRecipeRepository(db, clock), referenceData, settings, pantry, clock)
+        val pancakes = SampleDataLoader.recipeId("Easy Pancakes")
+
+        // Pancakes serve 4; cooked for 8, they use 2 cups of flour and 2 of milk.
+        val uses = cook.preview(pancakes, servings = 8).getOrThrow().associateBy { it.before.displayName }
+        assertEquals(setOf("All-purpose flour", "Milk", "Oil"), uses.keys)
+        assertEquals(PantryUseKind.SUBTRACT, uses.getValue("All-purpose flour").kind)
+        assertEquals(PantryUseKind.USED_UP, uses.getValue("Milk").kind)
+        assertEquals(PantryUseKind.UNKNOWN, uses.getValue("Oil").kind)
+
+        val used = cook.apply(uses.values.filter { it.selectedByDefault }).getOrThrow()
+
+        val stock = pantry.items().associateBy { it.displayName }
+        assertEquals(setOf("All-purpose flour", "Oil", "Salt"), stock.keys)
+        assertEquals(1.0, stock.getValue("All-purpose flour").quantity!!, 1e-3)
+
+        cook.undo(used)
+        val restored = pantry.items().associateBy { it.displayName }
+        assertEquals(3.0, restored.getValue("All-purpose flour").quantity!!, 1e-9)
+        assertEquals(1.0, restored.getValue("Milk").quantity!!, 1e-9)
+        assertTrue(cook.preview("no-such-recipe", null).getOrThrow().isEmpty())
     }
 
     @Test

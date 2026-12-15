@@ -34,6 +34,25 @@ public object PlanNeeds {
             }
         }
 
+    /**
+     * What cooking [recipe] once for [servings] uses (all of the recipe when null or when it has
+     * no servings). Unlike shopping, ingredients left off the list ("water") count too.
+     */
+    public fun needsForCooking(recipe: ShoppingRecipe, servings: Int?): List<IngredientNeed> {
+        val base = recipe.servings?.takeIf { it > 0 }
+        val factor = if (base == null || servings == null || servings <= 0) 1.0 else servings.toDouble() / base
+        return recipe.ingredients.map { ingredient ->
+            IngredientNeed(
+                ingredientKey = ingredient.ingredientKey,
+                displayName = ingredient.displayName,
+                quantity = ingredient.quantity?.times(factor),
+                unit = ingredient.unit,
+                sourceRecipeId = recipe.id,
+                excludeFromShopping = false,
+            )
+        }
+    }
+
     /** (override ?: servings) / servings, or 1.0 when the recipe has no usable servings. */
     public fun scaleFactor(recipe: ShoppingRecipe, entry: MealPlanEntry): Double {
         val servings = recipe.servings?.takeIf { it > 0 } ?: return 1.0

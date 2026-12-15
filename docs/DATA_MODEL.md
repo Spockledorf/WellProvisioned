@@ -80,7 +80,7 @@ PantryItem  (id, key, displayName, ingredientId?, aisleId?, quantity?, unitId?, 
 - `ingredientId`, `aisleId` and `unitId` are optional links (`SET NULL` on delete). A new item takes its ingredient's default aisle.
 - **Making the list:** after the plan is added up, "always have" items are dropped; an amount is subtracted from the need of the same kind, converting units (`domain/pantry/PantryRules.kt`); enough at home takes the item off; "some", or an amount that cannot be compared (a can against cups), leaves the item on the list starting under "Already have".
 - **Move checked items to pantry:** each bought amount adds to the pantry row in that row's unit, or replaces an amount of another kind; manual items go in by name. The items leave the list. One transaction, with undo.
-- Cooking does not use pantry amounts up; the user edits them.
+- **Cooked it: update pantry** (recipe page): the recipe, scaled to the servings cooked, is added up like a list (ingredients left off shopping lists count too). For each pantry item it uses: an amount of the same kind is subtracted in the pantry's unit; using all of it, or more, removes the item; "some" or an amount that cannot be compared is offered unticked and removes the item if ticked. "Always have" items never change. One transaction, with undo (`domain/pantry/PantryUsage.kt`, `data/pantry/PantryCook.kt`).
 
 ## Settings (DataStore, not Room)
 

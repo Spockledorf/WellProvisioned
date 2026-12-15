@@ -14,7 +14,7 @@ An Android app for keeping recipes, planning a week of meals, and getting a groc
 - **Recipes:** name, category, tags, servings, ingredients with amounts and units; search, filter, favorites.
 - **Plan:** a week of breakfast, lunch and dinner (breakfast can be hidden); recipes, notes, leftovers or eating out; copy a week.
 - **Shopping list:** built from the plan, amounts added up across recipes and units, grouped by aisle. Check things off, mark what you have at home, add your own items, share it as text. Rebuilding keeps your check marks.
-- **Pantry:** what you keep at home, with amounts or "always have". The shopping list asks only for what is missing, and checked items can go straight into the pantry after a trip.
+- **Pantry:** what you keep at home, with amounts or "always have". The shopping list asks only for what is missing, checked items can go straight into the pantry after a trip, and "Cooked it" on a recipe takes out what you used.
 - **Backup:** save everything to a JSON file and restore it on another phone (Settings).
 - Light and dark themes, TalkBack labels, large-font support.
 

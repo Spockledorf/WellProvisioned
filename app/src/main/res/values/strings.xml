@@ -271,4 +271,26 @@
     </plurals>
     <string name="shop_move_to_pantry">Move checked items to pantry</string>
     <string name="shop_move_failed">Couldn\'t move the items. Nothing was changed.</string>
+
+    <!-- Recipe: cooked it, update the pantry (M7) -->
+    <string name="recipe_cooked_it">Cooked it: update pantry</string>
+    <string name="cook_title">Update pantry</string>
+    <string name="cook_servings">Servings cooked: %1$d</string>
+    <string name="cook_fewer">Fewer servings</string>
+    <string name="cook_more">More servings</string>
+    <string name="cook_loading">Checking the pantry…</string>
+    <string name="cook_nothing">None of this recipe\'s ingredients are in your pantry.</string>
+    <string name="cook_hint">Ticked items change when you tap Update pantry.</string>
+    <string name="cook_left">Uses %1$s · %2$s left</string>
+    <string name="cook_used_up_amount">Uses %1$s · uses it up</string>
+    <string name="cook_used_up">Uses it up</string>
+    <string name="cook_unknown">Amount at home unknown · tick to remove it</string>
+    <string name="cook_confirm">Update pantry</string>
+    <string name="cook_cancel">Cancel</string>
+    <string name="cook_close">Close</string>
+    <plurals name="cook_updated">
+        <item quantity="one">Updated %1$d pantry item</item>
+        <item quantity="other">Updated %1$d pantry items</item>
+    </plurals>
+    <string name="cook_failed">Couldn\'t update the pantry.</string>
 </resources>

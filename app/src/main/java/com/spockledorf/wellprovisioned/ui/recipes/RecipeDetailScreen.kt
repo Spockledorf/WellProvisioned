@@ -27,9 +27,14 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -64,10 +69,44 @@ public fun RecipeDetailScreen(
     viewModel: RecipeDetailViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val cook by viewModel.cookUiState.collectAsStateWithLifecycle()
     val resources = LocalResources.current
+    val snackbarHostState = remember { SnackbarHostState() }
+
+    LaunchedEffect(viewModel) {
+        viewModel.eventFlow.collect { event ->
+            when (event) {
+                is RecipeDetailEvent.PantryUpdated -> {
+                    val result = snackbarHostState.showSnackbar(
+                        resources.getQuantityString(R.plurals.cook_updated, event.count, event.count),
+                        actionLabel = resources.getString(R.string.action_undo),
+                        duration = SnackbarDuration.Long,
+                    )
+                    if (result == SnackbarResult.ActionPerformed) viewModel.undoCooking()
+                }
+                RecipeDetailEvent.CookFailed -> snackbarHostState.showSnackbar(resources.getString(R.string.cook_failed))
+            }
+        }
+    }
+
+    cook?.let { cookState ->
+        CookedItDialog(
+            state = cookState,
+            actions = CookActions(
+                onFewer = { viewModel.changeServings(-1) },
+                onMore = { viewModel.changeServings(1) },
+                onToggle = viewModel::toggleCookRow,
+                onConfirm = viewModel::confirmCooking,
+                onCancel = viewModel::cancelCooking,
+            ),
+        )
+    }
+
     RecipeDetailContent(
         state = state,
+        snackbarHostState = snackbarHostState,
         actions = RecipeDetailActions(
+            onCooked = viewModel::startCooking,
             onBack = onBack,
             onEdit = { onEdit(viewModel.recipeId) },
             onToggleFavorite = viewModel::toggleFavorite,
@@ -84,6 +123,8 @@ public data class RecipeDetailActions(
     /** Gets the recipe's name. */
     val onDuplicate: (String) -> Unit = {},
     val onDelete: () -> Unit = {},
+    /** "Cooked it: update pantry". */
+    val onCooked: () -> Unit = {},
 )
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -92,10 +133,12 @@ public fun RecipeDetailContent(
     state: RecipeDetailUiState,
     actions: RecipeDetailActions,
     modifier: Modifier = Modifier,
+    snackbarHostState: SnackbarHostState = remember { SnackbarHostState() },
 ) {
     val loaded = state as? RecipeDetailUiState.Loaded
     Scaffold(
         modifier = modifier,
+        snackbarHost = { SnackbarHost(snackbarHostState) },
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
         topBar = {
             TopAppBar(
@@ -142,6 +185,13 @@ private fun DetailActions(recipe: Recipe, actions: RecipeDetailActions) {
             Icon(Icons.Filled.MoreVert, contentDescription = stringResource(R.string.action_more))
         }
         DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+            DropdownMenuItem(
+                text = { Text(stringResource(R.string.recipe_cooked_it)) },
+                onClick = {
+                    menuOpen = false
+                    actions.onCooked()
+                },
+            )
             DropdownMenuItem(
                 text = { Text(stringResource(R.string.recipe_duplicate)) },
                 onClick = {

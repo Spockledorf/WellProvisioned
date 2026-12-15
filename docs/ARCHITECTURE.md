@@ -41,7 +41,7 @@ com.spockledorf.wellprovisioned
 │   ├── db/                      // Room database, entities, DAOs, converters, migrations
 │   ├── repo/                    // Repositories (interfaces in domain, impls here)
 │   ├── seed/                    // Reference-data and sample-data loaders
-│   ├── pantry/                  // PantryStocker: checked items into the pantry, with undo
+│   ├── pantry/                  // PantryStocker (checked items in) and PantryCook (cooked recipe out), with undo
 │   ├── shopping/                // ShoppingListGenerator: plan to saved list, less the pantry
 │   ├── backup/                  // Export and import
 │   └── prefs/                   // DataStore

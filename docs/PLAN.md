@@ -148,7 +148,8 @@ What you keep at home, so the shopping list asks only for what is missing. Repla
 - [x] Pantry tab: grouped by aisle; add, edit and delete (with undo); amount, unit and "always have"; empty state
 - [x] Shop: "Move checked items to pantry" (adds the bought amounts, removes them from the list, with undo)
 - [x] Backup and restore include the pantry (backup schemaVersion 2; version 1 files still restore)
-- Not in M7: using up pantry amounts when a meal is cooked (amounts are edited by hand), barcode scanning.
+- [x] Recipe: "Cooked it: update pantry" (added at the user's request): pick the servings cooked; what the recipe used comes off, items used up leave the pantry, unknown amounts are offered unticked; "always have" staples are untouched; with undo
+- Not in M7: barcode scanning; cooking straight from the Plan tab.
 - Notes: the pantry is a fourth tab between Recipes and Shop. Amounts are typed like recipe amounts ("1 1/2") with a unit. Subtraction converts within volume or weight; an amount that cannot be compared (a can against cups) puts the item under "Already have" for you to judge. The migration test now runs on Robolectric with the unit tests, so CI covers it. Robolectric never settles a dialog with a text field or switch at the phone size the other flow tests use, so the pantry dialog tests run at Robolectric's default size; on the emulator the dialog works, and the migration from version 1 kept the existing data. Instrumented tests were not run.
 - **Done when:** with flour and "always have" salt in the pantry, making the list for the sample week asks only for the flour still missing and leaves salt off; moving checked items to the pantry and making the list again does not ask for them; a backup round trip keeps the pantry.
 
