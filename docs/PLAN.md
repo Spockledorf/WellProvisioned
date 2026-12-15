@@ -42,7 +42,7 @@ Full analysis of the workbook, including its limits and quirks, is in `docs/SPRE
 
 ### Should have (soon after MVP)
 - Scale a recipe's servings; scaled amounts flow into the shopping list
-- Pantry staples ("always have") that are left off the list automatically
+- Pantry staples ("always have") that are left off the list automatically (now part of M7, Pantry)
 - Import a recipe from a web page link using the page's schema.org Recipe data
 - Copy a previous week's plan
 - Cook mode (screen on, step-by-step, tick off ingredients)
@@ -140,7 +140,28 @@ Work in order. Each milestone ends with a green build, passing tests, and a shor
 - [x] README screenshots
 - Notes: backup, restore, theme, week start, meals shown and "Load sample data" live on a new Settings screen, opened from the menu on every tab (format in `DATA_MODEL.md`). The unit preference is stored and backed up but not shown until open question 4 is settled. Loading shows a spinner after 300 ms; a failed read shows an error message instead of crashing. `AccessibilityTest` walks every screen at 100% and 200% font size and requires a spoken label and a 48dp laid-out size on everything tappable; all screens passed without changes. The template colors became a navy, brass and teal palette (Android 11 and older; Android 12+ uses dynamic color), with `ThemeContrastTest` holding every text pair to WCAG AA. Swipe actions on shop items were not added: the item menu covers them and is easier with TalkBack. Instrumented tests were not run.
 
-### M7+: Should-haves and later
+### M7: Pantry
+What you keep at home, so the shopping list asks only for what is missing. Replaces the "Pantry staples" should-have.
+- [ ] Pantry rules in `domain/`, test-first: "always have" items never go on the list; an amount ("1 cup") is subtracted from what the plan needs, across units of the same kind; an item with no amount ("some") still goes on the list but starts under "Already have"
+- [ ] Pantry table: schema version 2, migration 1 to 2, migration test (runs on Robolectric in the unit tests, so CI covers it)
+- [ ] Making or updating the shopping list subtracts the pantry
+- [ ] Pantry tab: grouped by aisle; add, edit and delete (with undo); amount, unit and "always have"; empty state
+- [ ] Shop: "Move checked items to pantry" (adds the bought amounts, removes them from the list, with undo)
+- [ ] Backup and restore include the pantry (backup schemaVersion 2; version 1 files still restore)
+- Not in M7: using up pantry amounts when a meal is cooked (amounts are edited by hand), barcode scanning.
+- **Done when:** with flour and "always have" salt in the pantry, making the list for the sample week asks only for the flour still missing and leaves salt off; moving checked items to the pantry and making the list again does not ask for them; a backup round trip keeps the pantry.
+
+### M8: Cart subtotal
+A running total while shopping.
+- [ ] Price on an item when it is checked off: a total, or a price per unit times an amount (for example $3.49/lb x 1.6 lb)
+- [ ] Running subtotal on the Shop tab, counting checked items with a price
+- [ ] Add something straight to the cart (not on the list) with its price
+- [ ] Remember the last price per item and fill it in next time
+- [ ] Optional sales tax percentage in Settings; one currency (the phone's)
+- [ ] Schema change with migration and test; backup includes prices
+- **Done when:** checking off three items with prices, one priced by weight, shows the right subtotal, and the prices survive a backup round trip.
+
+### M9+: Should-haves and later
 Pick from section 3 in priority order and add a milestone section here before starting.
 
 ## 6. Definition of done (every task)
