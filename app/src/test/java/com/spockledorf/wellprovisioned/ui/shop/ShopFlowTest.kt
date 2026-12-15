@@ -26,6 +26,7 @@ import androidx.compose.ui.test.performTextInput
 import androidx.test.ext.junit.rules.ActivityScenarioRule
 import com.spockledorf.wellprovisioned.HiltTestActivity
 import com.spockledorf.wellprovisioned.R
+import com.spockledorf.wellprovisioned.ui.eventually
 import com.spockledorf.wellprovisioned.data.seed.SampleDataLoader
 import com.spockledorf.wellprovisioned.domain.model.ShoppingItem
 import com.spockledorf.wellprovisioned.domain.model.ShoppingStatus
@@ -128,8 +129,7 @@ class ShopFlowTest {
         waitFor(hasText(plural(R.plurals.shop_cleared, 1)))
         assertTrue("Milk" !in runBlocking { items() })
         compose.onNodeWithText(text(R.string.action_undo)).performClick()
-        compose.waitForIdle()
-        assertEquals(ShoppingStatus.BOUGHT, runBlocking { items() }.getValue("Milk").status)
+        compose.eventually { runBlocking { items() }["Milk"]?.status == ShoppingStatus.BOUGHT }
         waitFor(row("Milk"))
         compose.onNode(row("Milk")).assertIsOn()
     }
@@ -139,7 +139,7 @@ class ShopFlowTest {
         openShopAndMakeList()
         compose.onNode(hasTestTag(ShopTags.ADD_FIELD)).performTextInput("Paper towels")
         compose.onNode(hasTestTag(ShopTags.ADD_FIELD)).performImeAction()
-        compose.waitForIdle()
+        compose.eventually { "Paper towels" in runBlocking { items() } }
         val towels = runBlocking { items() }.getValue("Paper towels")
         assertTrue(towels.isManual)
         list().performScrollToNode(hasText(text(R.string.shop_other_aisle)))
@@ -147,8 +147,7 @@ class ShopFlowTest {
         // "I have it at home" moves Salt to the collapsed "Already have" section.
         list().performScrollToNode(row("Salt"))
         openItemMenu("Salt", text(R.string.shop_have_it))
-        compose.waitForIdle()
-        assertEquals(ShoppingStatus.HAVE_AT_HOME, runBlocking { items() }.getValue("Salt").status)
+        compose.eventually { runBlocking { items() }["Salt"]?.status == ShoppingStatus.HAVE_AT_HOME }
         list().performScrollToNode(hasText(text(R.string.shop_already_have, 1)))
         // Last on the list, so the snackbar may cover it: use the click action, as TalkBack would.
         compose.onNodeWithText(text(R.string.shop_already_have, 1)).performSemanticsAction(SemanticsActions.OnClick)
@@ -160,8 +159,7 @@ class ShopFlowTest {
         waitFor(hasText(text(R.string.shop_removed, "Oil")))
         assertTrue("Oil" !in runBlocking { items() })
         compose.onNodeWithText(text(R.string.action_undo)).performClick()
-        compose.waitForIdle()
-        assertEquals(ShoppingStatus.NEED, runBlocking { items() }.getValue("Oil").status)
+        compose.eventually { runBlocking { items() }["Oil"]?.status == ShoppingStatus.NEED }
         waitFor(row("Oil"))
         compose.onNode(row("Oil")).assertIsOff()
     }

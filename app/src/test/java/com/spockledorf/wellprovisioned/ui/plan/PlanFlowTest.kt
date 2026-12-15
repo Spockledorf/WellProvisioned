@@ -18,6 +18,7 @@ import androidx.compose.ui.test.performTextInput
 import androidx.test.ext.junit.rules.ActivityScenarioRule
 import com.spockledorf.wellprovisioned.HiltTestActivity
 import com.spockledorf.wellprovisioned.R
+import com.spockledorf.wellprovisioned.ui.eventually
 import com.spockledorf.wellprovisioned.domain.model.MealEntryType
 import com.spockledorf.wellprovisioned.domain.model.MealPlanEntry
 import com.spockledorf.wellprovisioned.domain.model.MealSlot
@@ -176,10 +177,10 @@ class PlanFlowTest {
         compose.onNodeWithText(text(R.string.slot_editor_clear)).performClick()
         backOnPlan()
         waitFor(hasText(text(R.string.plan_cleared, text(R.string.slot_dinner))))
-        compose.waitUntil(5_000) { runBlocking { plan.entries(today, today) }.isEmpty() }
+        compose.eventually { runBlocking { plan.entries(today, today) }.isEmpty() }
 
         compose.onNodeWithText(text(R.string.action_undo)).performClick()
-        compose.waitForIdle()
+        compose.eventually { runBlocking { plan.entries(today, today) }.isNotEmpty() }
         assertEquals("Tortellini", runBlocking { plan.entries(today, today) }.single().recipeId)
     }
 
@@ -208,8 +209,7 @@ class PlanFlowTest {
         assertEquals(listOf(MealEntryType.RECIPE, MealEntryType.EAT_OUT), week.map { it.type })
 
         compose.onNodeWithText(text(R.string.action_undo)).performClick()
-        compose.waitForIdle()
-        assertEquals(1, runBlocking { plan.entries(today, today.plusDays(6)) }.size)
+        compose.eventually { runBlocking { plan.entries(today, today.plusDays(6)) }.size == 1 }
     }
 
     @Test
