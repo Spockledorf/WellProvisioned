@@ -3,6 +3,7 @@ package com.spockledorf.wellprovisioned.data.backup
 import android.database.SQLException
 import androidx.room.withTransaction
 import com.spockledorf.wellprovisioned.data.db.WellProvisionedDatabase
+import com.spockledorf.wellprovisioned.domain.cart.MoneyText
 import com.spockledorf.wellprovisioned.domain.model.AppSettings
 import com.spockledorf.wellprovisioned.domain.model.MealSlot
 import com.spockledorf.wellprovisioned.domain.model.ThemeMode
@@ -63,6 +64,7 @@ public class BackupManager @Inject constructor(
                 shoppingLists = dao.shoppingLists().map(BackupShoppingList::of),
                 shoppingItems = dao.shoppingItems().map(BackupShoppingItem::of),
                 pantryItems = dao.pantryItems().map(BackupPantryItem::of),
+                lastPrices = dao.lastPrices().map(BackupLastPrice::of),
             )
         }
         return json.encodeToString(BackupFile.serializer(), file)
@@ -93,6 +95,7 @@ public class BackupManager @Inject constructor(
                 dao.insertShoppingLists(file.shoppingLists.map { it.toEntity() })
                 dao.insertShoppingItems(file.shoppingItems.map { it.toEntity() })
                 dao.insertPantryItems(file.pantryItems.map { it.toEntity() })
+                dao.insertLastPrices(file.lastPrices.map { it.toEntity() })
             }
             restoreSettings(file.settings)
             Result.success(RestoreSummary(file.recipes.size, file.mealPlanEntries.size, file.shoppingItems.size))
@@ -140,7 +143,11 @@ public class BackupManager @Inject constructor(
             recipeIngredients.all { it.recipeId in recipeIds && it.ingredientId in ingredientIds && ok(it.unitId, unitIds) } &&
             mealPlanEntries.all { ok(it.recipeId, recipeIds) && ok(it.leftoversFromEntryId, entryIds) && parses(it.date) } &&
             shoppingLists.all { parses(it.startDate) && parses(it.endDate) } &&
-            shoppingItems.all { it.listId in listIds && ok(it.ingredientId, ingredientIds) && ok(it.aisleId, aisleIds) } &&
+            shoppingItems.all {
+                it.listId in listIds && ok(it.ingredientId, ingredientIds) && ok(it.aisleId, aisleIds) && ok(it.priceUnitId, unitIds)
+            } &&
+            unique(lastPrices) { it.key } && lastPrices.all { ok(it.priceUnitId, unitIds) } &&
+            (settings.salesTaxPercent ?: 0.0).let { it.isFinite() && it in 0.0..MoneyText.MAX_TAX_PERCENT } &&
             unique(pantryItems) { it.id } && unique(pantryItems) { it.key } &&
             pantryItems.all { ok(it.ingredientId, ingredientIds) && ok(it.aisleId, aisleIds) && ok(it.unitId, unitIds) }
     }
@@ -148,6 +155,7 @@ public class BackupManager @Inject constructor(
     private fun parses(date: String) = runCatching { LocalDate.parse(date) }.isSuccess
 
     private suspend fun clearAll() {
+        dao.deleteLastPrices()
         dao.deletePantryItems()
         dao.deleteShoppingItems()
         dao.deleteShoppingLists()
@@ -170,6 +178,7 @@ public class BackupManager @Inject constructor(
         visibleSlots = MealSlot.entries.filter { it in visibleSlots },
         unitPreference = unitPreference.name,
         themeMode = themeMode.name,
+        salesTaxPercent = salesTaxPercent,
     )
 
     /** Unknown values keep the current setting rather than failing the restore. */
@@ -183,14 +192,15 @@ public class BackupManager @Inject constructor(
         if (backup.visibleSlots.isNotEmpty()) settings.setVisibleSlots(backup.visibleSlots.toSet())
         UnitPreference.entries.firstOrNull { it.name == backup.unitPreference }?.let { settings.setUnitPreference(it) }
         ThemeMode.entries.firstOrNull { it.name == backup.themeMode }?.let { settings.setThemeMode(it) }
+        backup.salesTaxPercent?.let { settings.setSalesTaxPercent(it) }
     }
 
     public companion object {
         public const val FORMAT: String = "well-provisioned-backup"
 
         /** Version of the file format (not the database). Older files stay readable. */
-        /** 2 since M7 (pantry). Older files restore; newer ones are refused. */
-        public const val SCHEMA_VERSION: Int = 2
+        /** 2 since M7 (pantry), 3 since M8 (prices, tax). Older files restore; newer ones are refused. */
+        public const val SCHEMA_VERSION: Int = 3
         private const val TODAY = "TODAY"
 
         private val json = Json {

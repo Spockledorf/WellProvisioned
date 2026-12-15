@@ -18,6 +18,7 @@ import com.spockledorf.wellprovisioned.domain.model.MealEntryType
 import com.spockledorf.wellprovisioned.domain.model.MealPlanEntry
 import com.spockledorf.wellprovisioned.domain.model.MealSlot
 import com.spockledorf.wellprovisioned.domain.model.PantryItem
+import com.spockledorf.wellprovisioned.domain.model.Price
 import com.spockledorf.wellprovisioned.domain.model.Recipe
 import com.spockledorf.wellprovisioned.domain.model.ShoppingStatus
 import com.spockledorf.wellprovisioned.domain.model.ThemeMode
@@ -81,8 +82,11 @@ class BackupRoundTripTest : DatabaseTest() {
             RoomPantryRepository(db, reference, clock), clock,
         ).generate(DateRange(monday, monday.plusDays(6))).getOrThrow()
         val listId = shopping.observeCurrentList().first()!!.id
-        shopping.setStatus(shopping.items(listId).first().id, ShoppingStatus.BOUGHT)
+        val bought = shopping.items(listId).first()
+        shopping.setStatus(bought.id, ShoppingStatus.BOUGHT)
+        shopping.setPrice(bought.id, Price.PerUnit(349, 1.6, reference.unitCatalog().byId("lb"))).getOrThrow()
         shopping.addManualItem(listId, "Paper towels").getOrThrow()
+        shopping.addToCart(listId, "Coffee", Price.Total(899)).getOrThrow()
         val pantry = RoomPantryRepository(db, reference, clock)
         pantry.save(PantryItem(id = "p1", key = "", displayName = "All-purpose flour", quantity = 1.5, unit = reference.unitCatalog().byId("cup"))).getOrThrow()
         pantry.save(PantryItem(id = "p2", key = "", displayName = "Salt", alwaysHave = true)).getOrThrow()
@@ -90,13 +94,14 @@ class BackupRoundTripTest : DatabaseTest() {
         settings.setVisibleSlots(setOf(MealSlot.LUNCH, MealSlot.DINNER))
         settings.setUnitPreference(UnitPreference.METRIC)
         settings.setThemeMode(ThemeMode.DARK)
+        settings.setSalesTaxPercent(7.25)
     }
 
     private suspend fun snapshot() = db.backupDao().let { dao ->
         listOf(
             dao.categories(), dao.aisles(), dao.units(), dao.tags(), dao.ingredients(), dao.recipes(),
             dao.recipeTags(), dao.recipeIngredients(), dao.mealPlanEntries(), dao.shoppingLists(), dao.shoppingItems(),
-            dao.pantryItems(),
+            dao.pantryItems(), dao.lastPrices(),
         )
     }
 
@@ -138,15 +143,37 @@ class BackupRoundTripTest : DatabaseTest() {
         val backup = backup()
         fillEverything()
         val before = snapshot()
-        // A file from before M7: schemaVersion 1 and no pantryItems.
+        // A file from before M7: schemaVersion 1, no pantry, no last prices, no tax setting.
         val version1 = Json.parseToJsonElement(backup.export()).jsonObject.let { file ->
-            JsonObject(file - "pantryItems" + ("schemaVersion" to JsonPrimitive(1)))
+            val oldSettings = JsonObject(file.getValue("settings").jsonObject - "salesTaxPercent")
+            JsonObject(file - "pantryItems" - "lastPrices" + ("schemaVersion" to JsonPrimitive(1)) + ("settings" to oldSettings))
         }.toString()
+        settings.setSalesTaxPercent(5.0)
 
         backup.import(version1).getOrThrow()
 
-        assertEquals(before.dropLast(1), snapshot().dropLast(1))
+        assertEquals(before.dropLast(2), snapshot().dropLast(2))
         assertTrue(db.backupDao().pantryItems().isEmpty())
+        assertTrue(db.backupDao().lastPrices().isEmpty())
+        // No tax rate in the file: the current one stays.
+        assertEquals(5.0, settings.settings.first().salesTaxPercent, 0.0)
+    }
+
+    @Test
+    fun pricesAndTheTaxRateSurviveARoundTrip() = runTest {
+        val backup = backup()
+        fillEverything()
+        val json = backup.export()
+        db.clearAllTables()
+        settings.setSalesTaxPercent(0.0)
+
+        backup.import(json).getOrThrow()
+
+        val listId = db.backupDao().shoppingLists().single().id
+        val prices = RoomShoppingListRepository(db, RoomReferenceDataRepository(db.referenceDataDao()), clock).items(listId).mapNotNull { it.price }
+        assertEquals(setOf(558L, 899L), prices.map { it.totalCents() }.toSet())
+        assertEquals(2, db.backupDao().lastPrices().size)
+        assertEquals(7.25, settings.settings.first().salesTaxPercent, 0.0)
     }
 
     @Test

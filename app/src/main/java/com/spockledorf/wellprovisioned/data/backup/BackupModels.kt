@@ -3,6 +3,7 @@ package com.spockledorf.wellprovisioned.data.backup
 import com.spockledorf.wellprovisioned.data.db.entity.AisleEntity
 import com.spockledorf.wellprovisioned.data.db.entity.CategoryEntity
 import com.spockledorf.wellprovisioned.data.db.entity.IngredientEntity
+import com.spockledorf.wellprovisioned.data.db.entity.LastPriceEntity
 import com.spockledorf.wellprovisioned.data.db.entity.MealPlanEntryEntity
 import com.spockledorf.wellprovisioned.data.db.entity.PantryItemEntity
 import com.spockledorf.wellprovisioned.data.db.entity.RecipeEntity
@@ -44,6 +45,8 @@ internal data class BackupFile(
     val shoppingItems: List<BackupShoppingItem> = emptyList(),
     /** Since backup schemaVersion 2 (M7); absent in version 1 files. */
     val pantryItems: List<BackupPantryItem> = emptyList(),
+    /** Since backup schemaVersion 3 (M8). */
+    val lastPrices: List<BackupLastPrice> = emptyList(),
 )
 
 /** Settings as stored: week start "TODAY" or a day name; enums by name. */
@@ -53,6 +56,8 @@ internal data class BackupSettings(
     val visibleSlots: List<MealSlot>,
     val unitPreference: String,
     val themeMode: String,
+    /** Since backup schemaVersion 3 (M8); absent in older files, which keep the current rate. */
+    val salesTaxPercent: Double? = null,
 )
 
 @Serializable
@@ -227,17 +232,39 @@ internal data class BackupShoppingItem(
     val sourceRecipeIdsJson: String = "[]",
     val createdAt: Long,
     val updatedAt: Long,
+    /** Price (since backup schemaVersion 3, M8), stored as in the database. */
+    val priceCents: Long? = null,
+    val unitPriceCents: Long? = null,
+    val priceAmount: Double? = null,
+    val priceUnitId: String? = null,
 ) {
     fun toEntity() = ShoppingItemEntity(
         id, listId, key, ingredientId, displayName, aisleId, linesJson, hasUnspecifiedAmount, status, isManual,
-        sourceRecipeIdsJson, createdAt, updatedAt,
+        sourceRecipeIdsJson, createdAt, updatedAt, priceCents, unitPriceCents, priceAmount, priceUnitId,
     )
 
     companion object {
         fun of(e: ShoppingItemEntity) = BackupShoppingItem(
             e.id, e.listId, e.key, e.ingredientId, e.displayName, e.aisleId, e.linesJson, e.hasUnspecifiedAmount,
             e.status, e.isManual, e.sourceRecipeIdsJson, e.createdAt, e.updatedAt,
+            e.priceCents, e.unitPriceCents, e.priceAmount, e.priceUnitId,
         )
+    }
+}
+
+@Serializable
+internal data class BackupLastPrice(
+    val key: String,
+    val priceCents: Long? = null,
+    val unitPriceCents: Long? = null,
+    val priceAmount: Double? = null,
+    val priceUnitId: String? = null,
+    val updatedAt: Long,
+) {
+    fun toEntity() = LastPriceEntity(key, priceCents, unitPriceCents, priceAmount, priceUnitId, updatedAt)
+
+    companion object {
+        fun of(e: LastPriceEntity) = BackupLastPrice(e.key, e.priceCents, e.unitPriceCents, e.priceAmount, e.priceUnitId, e.updatedAt)
     }
 }
 
