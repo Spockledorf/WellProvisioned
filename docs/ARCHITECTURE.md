@@ -32,6 +32,7 @@ com.spockledorf.wellprovisioned
 ├── domain/                      // PURE KOTLIN, no android.* imports
 │   ├── model/                   // Recipe, Ingredient, Unit, MealSlot, ShoppingItem, ...
 │   ├── quantity/                // Quantity parsing, formatting, unit conversion
+│   ├── pantry/                  // Pantry rules: taking it off the list, restocking, aisle groups
 │   ├── plan/                    // Weeks, week start, copy week, leftovers
 │   ├── recipes/                 // Recipe filtering and the editor form
 │   ├── repository/              // Repository interfaces
@@ -40,7 +41,8 @@ com.spockledorf.wellprovisioned
 │   ├── db/                      // Room database, entities, DAOs, converters, migrations
 │   ├── repo/                    // Repositories (interfaces in domain, impls here)
 │   ├── seed/                    // Reference-data and sample-data loaders
-│   ├── shopping/                // ShoppingListGenerator: plan to saved list
+│   ├── pantry/                  // PantryStocker: checked items into the pantry, with undo
+│   ├── shopping/                // ShoppingListGenerator: plan to saved list, less the pantry
 │   ├── backup/                  // Export and import
 │   └── prefs/                   // DataStore
 └── ui/
@@ -49,6 +51,7 @@ com.spockledorf.wellprovisioned
     ├── components/              // Shared composables
     ├── plan/                    // week view, slot editor
     ├── recipes/                 // list, detail, editor
+    ├── pantry/                  // Pantry tab and its add/edit dialog
     ├── shop/
     └── settings/
 ```
@@ -92,7 +95,7 @@ Nested: `RecipeDetail(id)`, `RecipeEditor(id?)`, `SlotEditor(date, slot)`, `Sett
 - From PowerShell: `.\gradlew.bat assembleDebug testDebugUnitTest lint`
 - From Git Bash: `./gradlew assembleDebug testDebugUnitTest lint`
 - Compose UI tests and Hilt tests run on Robolectric in `src/test`, so `testDebugUnitTest` (and CI) runs them. They use the debug-only `HiltTestActivity` and `TestInstallIn` modules that swap in an in-memory database and a fresh DataStore file.
-- Instrumented tests (`connectedDebugAndroidTest`) need an emulator or device; run them only when asked, and say so if skipped. Only the Room migration test lives there (it reads exported schemas as androidTest assets).
+- Instrumented tests (`connectedDebugAndroidTest`) need an emulator or device; run them only when asked, and say so if skipped. Nothing needs them at the moment: the Room migration test runs on Robolectric with the unit tests, building old versions from the exported schema JSON.
 
 ## CI
 

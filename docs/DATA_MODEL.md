@@ -69,6 +69,19 @@ ShoppingItem  (id, listId, key, ingredientId?, displayName, aisleId?, linesJson,
 - `key` is stable across regeneration: `normalizedName` of the ingredient. Manual items use `manual:<uuid>`.
 - **Regeneration merge:** for each aggregated key, update quantities and sources but **keep** `status`; keys that disappeared and were not `BOUGHT` are removed; manual items are untouched; keys that disappeared but were `BOUGHT` are kept so the user does not lose their trip record until they clear checked items.
 
+## Pantry (schema version 2, M7)
+
+```
+PantryItem  (id, key, displayName, ingredientId?, aisleId?, quantity?, unitId?, alwaysHave, updatedAt)
+```
+
+- `key` is the normalized ingredient name, the same as a shopping item's key, and is unique: one row per ingredient. Saving under the name of another item replaces it.
+- `quantity` null means "some", amount unknown. `alwaysHave` marks a staple that never goes on the list.
+- `ingredientId`, `aisleId` and `unitId` are optional links (`SET NULL` on delete). A new item takes its ingredient's default aisle.
+- **Making the list:** after the plan is added up, "always have" items are dropped; an amount is subtracted from the need of the same kind, converting units (`domain/pantry/PantryRules.kt`); enough at home takes the item off; "some", or an amount that cannot be compared (a can against cups), leaves the item on the list starting under "Already have".
+- **Move checked items to pantry:** each bought amount adds to the pantry row in that row's unit, or replaces an amount of another kind; manual items go in by name. The items leave the list. One transaction, with undo.
+- Cooking does not use pantry amounts up; the user edits them.
+
 ## Settings (DataStore, not Room)
 
 `weekStart` (stored under `week_start_day` as `TODAY` for a rolling week, or a day name such as `MONDAY`; default `TODAY`, the rolling 7 days of PLAN.md section 4), `visibleSlots` (default Breakfast, Lunch, Dinner; never empty), `unitSystemPreference` (US | METRIC, default US), `themeMode` (SYSTEM | LIGHT | DARK), `hasSeededReferenceData`. Unknown stored values fall back to the defaults.
@@ -78,7 +91,8 @@ ShoppingItem  (id, listId, key, ingredientId?, displayName, aisleId?, linesJson,
 - Units keep their seed ids (`tsp`, `cup`) because stored shopping lines refer to them. Categories and aisles get stable name-derived UUIDs, as do sample recipes, so loading the samples twice updates instead of duplicating.
 
 ## Migrations
-- `WellProvisionedDatabase.VERSION` is the schema version; `Migrations.ALL` lists every migration. A JVM test checks they chain up to the version and that each version's exported schema is committed. The instrumented `MigrationTest` builds databases from the exported schemas.
+- `WellProvisionedDatabase.VERSION` is the schema version; `Migrations.ALL` lists every migration. A JVM test checks they chain up to the version and that each version's exported schema is committed. `MigrationTest` (Robolectric, in the unit tests, so CI runs it) builds each old version from its exported JSON, adds rows, and opens it with the current database; Room then checks every table.
+- Version 2 (M7): adds `pantry_items`. Nothing else changes.
 
 ## Indexes and constraints
 - `Recipe(name)` index for search (consider FTS4 later).
@@ -90,7 +104,7 @@ ShoppingItem  (id, listId, key, ingredientId?, displayName, aisleId?, linesJson,
 A single JSON file with `schemaVersion`, and arrays for every table above (settings included). Import is **replace-all after confirmation**, wrapped in one transaction. Include a round-trip test: export, wipe, import, compare.
 
 As built (M6, `data/backup/`):
-- Top-level fields: `format` (always `"well-provisioned-backup"`), `schemaVersion` (currently 1), `exportedAt`, `settings` (week start, meals shown, unit preference, theme), then one array per table: `categories`, `aisles`, `units`, `tags`, `ingredients`, `recipes`, `recipeTags`, `recipeIngredients`, `mealPlanEntries`, `shoppingLists`, `shoppingItems`. Dates are ISO strings. Pretty-printed, rows in a stable order, so two backups diff cleanly.
+- Top-level fields: `format` (always `"well-provisioned-backup"`), `schemaVersion` (2 since M7; version 1 files have no pantry and still restore), `exportedAt`, `settings` (week start, meals shown, unit preference, theme), then one array per table: `categories`, `aisles`, `units`, `tags`, `ingredients`, `recipes`, `recipeTags`, `recipeIngredients`, `mealPlanEntries`, `shoppingLists`, `shoppingItems`, `pantryItems`. Dates are ISO strings. Pretty-printed, rows in a stable order, so two backups diff cleanly.
 - Import parses and checks the whole file before touching anything: unique ids, every reference present (recipe, ingredient, unit, aisle, list, leftovers source). A failure gives one of: not a backup, made by a newer version (`schemaVersion` above the app's), or damaged; data is unchanged.
 - Then, in one transaction: delete every table (children first), insert parents first, insert plan entries without their leftovers links, then set the links. Settings are written after the transaction; unknown setting values are skipped. Unknown JSON fields are ignored, so a later version can add fields without breaking older ones.
 - Files are picked with the system file picker (Storage Access Framework), so no storage permission. Files over 50 MB are refused.

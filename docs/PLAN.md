@@ -142,13 +142,14 @@ Work in order. Each milestone ends with a green build, passing tests, and a shor
 
 ### M7: Pantry
 What you keep at home, so the shopping list asks only for what is missing. Replaces the "Pantry staples" should-have.
-- [ ] Pantry rules in `domain/`, test-first: "always have" items never go on the list; an amount ("1 cup") is subtracted from what the plan needs, across units of the same kind; an item with no amount ("some") still goes on the list but starts under "Already have"
-- [ ] Pantry table: schema version 2, migration 1 to 2, migration test (runs on Robolectric in the unit tests, so CI covers it)
-- [ ] Making or updating the shopping list subtracts the pantry
-- [ ] Pantry tab: grouped by aisle; add, edit and delete (with undo); amount, unit and "always have"; empty state
-- [ ] Shop: "Move checked items to pantry" (adds the bought amounts, removes them from the list, with undo)
-- [ ] Backup and restore include the pantry (backup schemaVersion 2; version 1 files still restore)
+- [x] Pantry rules in `domain/`, test-first: "always have" items never go on the list; an amount ("1 cup") is subtracted from what the plan needs, across units of the same kind; an item with no amount ("some") still goes on the list but starts under "Already have"
+- [x] Pantry table: schema version 2, migration 1 to 2, migration test (runs on Robolectric in the unit tests, so CI covers it)
+- [x] Making or updating the shopping list subtracts the pantry
+- [x] Pantry tab: grouped by aisle; add, edit and delete (with undo); amount, unit and "always have"; empty state
+- [x] Shop: "Move checked items to pantry" (adds the bought amounts, removes them from the list, with undo)
+- [x] Backup and restore include the pantry (backup schemaVersion 2; version 1 files still restore)
 - Not in M7: using up pantry amounts when a meal is cooked (amounts are edited by hand), barcode scanning.
+- Notes: the pantry is a fourth tab between Recipes and Shop. Amounts are typed like recipe amounts ("1 1/2") with a unit. Subtraction converts within volume or weight; an amount that cannot be compared (a can against cups) puts the item under "Already have" for you to judge. The migration test now runs on Robolectric with the unit tests, so CI covers it. Robolectric never settles a dialog with a text field or switch at the phone size the other flow tests use, so the pantry dialog tests run at Robolectric's default size; on the emulator the dialog works, and the migration from version 1 kept the existing data. Instrumented tests were not run.
 - **Done when:** with flour and "always have" salt in the pantry, making the list for the sample week asks only for the flour still missing and leaves salt off; moving checked items to the pantry and making the list again does not ask for them; a backup round trip keeps the pantry.
 
 ### M8: Cart subtotal

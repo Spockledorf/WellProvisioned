@@ -4,16 +4,17 @@
 
 An Android app for keeping recipes, planning a week of meals, and getting a grocery list that builds itself, grouped by aisle and ready for the store. It is the app version of a Weekly Meal Planner and Grocery List spreadsheet.
 
-**Status:** MVP complete (milestones M0 to M6). Offline, single user, no account.
+**Status:** MVP complete (M0 to M6), plus the pantry (M7). Next: cart subtotal (M8). Offline, single user, no account.
 
-| Plan | Recipes | Recipe | Shopping list | Settings |
-|---|---|---|---|---|
-| <img src="docs/screenshots/plan.png" width="160" alt="The week plan, with breakfast, lunch and dinner for each day"> | <img src="docs/screenshots/recipes.png" width="160" alt="The recipe list with search and filters"> | <img src="docs/screenshots/recipe.png" width="160" alt="A recipe with its ingredients"> | <img src="docs/screenshots/shop.png" width="160" alt="The shopping list grouped by aisle"> | <img src="docs/screenshots/settings.png" width="160" alt="Settings with backup and restore"> |
+| Plan | Recipes | Recipe | Pantry | Shopping list | Settings |
+|---|---|---|---|---|---|
+| <img src="docs/screenshots/plan.png" width="160" alt="The week plan, with breakfast, lunch and dinner for each day"> | <img src="docs/screenshots/recipes.png" width="160" alt="The recipe list with search and filters"> | <img src="docs/screenshots/recipe.png" width="160" alt="A recipe with its ingredients"> | <img src="docs/screenshots/pantry.png" width="160" alt="The pantry, grouped by aisle, with an amount and an always-have staple"> | <img src="docs/screenshots/shop.png" width="160" alt="The shopping list grouped by aisle"> | <img src="docs/screenshots/settings.png" width="160" alt="Settings with backup and restore"> |
 
 ## What it does
 - **Recipes:** name, category, tags, servings, ingredients with amounts and units; search, filter, favorites.
 - **Plan:** a week of breakfast, lunch and dinner (breakfast can be hidden); recipes, notes, leftovers or eating out; copy a week.
 - **Shopping list:** built from the plan, amounts added up across recipes and units, grouped by aisle. Check things off, mark what you have at home, add your own items, share it as text. Rebuilding keeps your check marks.
+- **Pantry:** what you keep at home, with amounts or "always have". The shopping list asks only for what is missing, and checked items can go straight into the pantry after a trip.
 - **Backup:** save everything to a JSON file and restore it on another phone (Settings).
 - Light and dark themes, TalkBack labels, large-font support.
 
