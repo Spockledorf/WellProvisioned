@@ -41,6 +41,10 @@ android {
     buildFeatures {
         compose = true
     }
+    testOptions {
+        // Robolectric tests (Room, DataStore, seed assets) read merged resources and assets.
+        unitTests.isIncludeAndroidResources = true
+    }
 }
 
 room {
@@ -76,6 +80,10 @@ dependencies {
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)
     testImplementation(libs.turbine)
+    testImplementation(libs.robolectric)
+    testImplementation(libs.androidx.test.core.ktx)
+    testImplementation(libs.androidx.junit)
+    testImplementation(libs.androidx.room.testing)
 
     androidTestImplementation(libs.androidx.junit)
     androidTestImplementation(libs.androidx.espresso.core)
