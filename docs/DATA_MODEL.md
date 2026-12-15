@@ -7,8 +7,9 @@ Room entities, shown in plain notation. All primary keys are `String` UUIDs. `cr
 ```
 Category      (id, name, sortOrder, isBuiltIn)
 Aisle         (id, name, sortOrder)
-Unit          (id, singular, plural, abbr, dimension, toBase?, baseUnit?, isBuiltIn)
+Unit          (id, singular, plural, abbr, dimension, toBase?, baseUnit?, system?, isBuiltIn)
                 dimension = VOLUME | WEIGHT | COUNT | SIZE
+                system    = US | METRIC (VOLUME and WEIGHT only; drives metric display)
 Tag           (id, name)                              // unique, case-insensitive
 ```
 
