@@ -32,6 +32,7 @@ com.spockledorf.wellprovisioned
 ├── domain/                      // PURE KOTLIN, no android.* imports
 │   ├── model/                   // Recipe, Ingredient, Unit, MealSlot, ShoppingItem, ...
 │   ├── quantity/                // Quantity parsing, formatting, unit conversion
+│   ├── cart/                    // Cart totals, estimated tax, prices as typed (M8)
 │   ├── pantry/                  // Pantry rules: taking it off the list, restocking, aisle groups
 │   ├── plan/                    // Weeks, week start, copy week, leftovers
 │   ├── recipes/                 // Recipe filtering and the editor form
@@ -52,7 +53,7 @@ com.spockledorf.wellprovisioned
     ├── plan/                    // week view, slot editor
     ├── recipes/                 // list, detail, editor
     ├── pantry/                  // Pantry tab and its add/edit dialog
-    ├── shop/
+    ├── shop/                    // list, cart bar, price dialog, add to cart
     └── settings/
 ```
 

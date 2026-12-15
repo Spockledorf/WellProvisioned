@@ -155,13 +155,14 @@ What you keep at home, so the shopping list asks only for what is missing. Repla
 
 ### M8: Cart subtotal
 A running total while shopping.
-- [ ] Price on an item when it is checked off: a total, or a price per unit times an amount (for example $3.49/lb x 1.6 lb)
-- [ ] Running subtotal on the Shop tab, counting checked items with a price
-- [ ] Add something straight to the cart (not on the list) with its price
-- [ ] Remember the last price per item and fill it in next time
-- [ ] Optional sales tax percentage in Settings; one currency (the phone's)
-- [ ] Schema change with migration and test; backup includes prices
+- [x] Price on an item when it is checked off: a total, or a price per unit times an amount (for example $3.49/lb x 1.6 lb)
+- [x] Running subtotal on the Shop tab, counting checked items with a price
+- [x] Add something straight to the cart (not on the list) with its price
+- [x] Remember the last price per item and fill it in next time
+- [x] Sales tax percentage in Settings, 6% by default (the user's choice; 0 turns it off), giving an estimated total; one currency (the phone's)
+- [x] Schema change with migration and test; backup includes prices
 - **Done when:** checking off three items with prices, one priced by weight, shows the right subtotal, and the prices survive a backup round trip.
+- Notes: money is whole cents, never a floating-point amount; per-unit prices round half up. A price is per lb, oz, kg, g or each; the amount and unit start from the list. Checked items without a price are counted under the subtotal, so it is clear the total is short. The last price is kept by item name, also after the list is cleared. The cart's Compose tests run at Robolectric's default size, as for the pantry dialogs. On the emulator, the migration to version 3 kept the list, and $2.50 + $3.49/lb x 1.6 lb gave $8.08, tax $0.48, total $8.56. Instrumented tests were not run.
 
 ### M9+: Should-haves and later
 Pick from section 3 in priority order and add a milestone section here before starting.

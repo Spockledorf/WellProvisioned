@@ -82,9 +82,22 @@ PantryItem  (id, key, displayName, ingredientId?, aisleId?, quantity?, unitId?, 
 - **Move checked items to pantry:** each bought amount adds to the pantry row in that row's unit, or replaces an amount of another kind; manual items go in by name. The items leave the list. One transaction, with undo.
 - **Cooked it: update pantry** (recipe page): the recipe, scaled to the servings cooked, is added up like a list (ingredients left off shopping lists count too). For each pantry item it uses: an amount of the same kind is subtracted in the pantry's unit; using all of it, or more, removes the item; "some" or an amount that cannot be compared is offered unticked and removes the item if ticked. "Always have" items never change. One transaction, with undo (`domain/pantry/PantryUsage.kt`, `data/pantry/PantryCook.kt`).
 
+## Cart (schema version 3, M8)
+
+```
+ShoppingItem  + priceCents?, unitPriceCents?, priceAmount?, priceUnitId?
+LastPrice     (key, priceCents?, unitPriceCents?, priceAmount?, priceUnitId?, updatedAt)
+```
+
+- Money is whole minor units (cents) of the phone's currency, never a floating-point amount.
+- A total has `priceCents` only. A price by weight or count has `unitPriceCents` per `priceUnitId` (lb, oz, kg, g or each) times `priceAmount`; its cost is rounded half up to the cent. All null: no price.
+- `last_prices` is keyed by the normalized item name (as in the pantry) and holds the last price entered for it, to fill in next time.
+- The cart is the checked (BOUGHT) items. Subtotal: the sum of their prices; checked items without a price are counted, not guessed. Estimated tax: subtotal times the sales tax setting, rounded half up; none at 0%. Estimated total: subtotal plus tax (`domain/cart/CartMath.kt`).
+- Rebuilding the list keeps an item's price, as it keeps its check mark.
+
 ## Settings (DataStore, not Room)
 
-`weekStart` (stored under `week_start_day` as `TODAY` for a rolling week, or a day name such as `MONDAY`; default `TODAY`, the rolling 7 days of PLAN.md section 4), `visibleSlots` (default Breakfast, Lunch, Dinner; never empty), `unitSystemPreference` (US | METRIC, default US), `themeMode` (SYSTEM | LIGHT | DARK), `hasSeededReferenceData`. Unknown stored values fall back to the defaults.
+`weekStart` (stored under `week_start_day` as `TODAY` for a rolling week, or a day name such as `MONDAY`; default `TODAY`, the rolling 7 days of PLAN.md section 4), `visibleSlots` (default Breakfast, Lunch, Dinner; never empty), `unitSystemPreference` (US | METRIC, default US), `themeMode` (SYSTEM | LIGHT | DARK), `salesTaxPercent` (0 to 30, default 6; 0 means no tax line), `hasSeededReferenceData`. Unknown stored values fall back to the defaults.
 
 ## Seeding
 - Reference data (categories, units, aisles) is inserted on first run from `seed/reference_data.json`, which is packaged as an app asset. Inserts ignore existing rows, so user edits survive; `hasSeededReferenceData` is set only after a successful load.
@@ -93,6 +106,7 @@ PantryItem  (id, key, displayName, ingredientId?, aisleId?, quantity?, unitId?, 
 ## Migrations
 - `WellProvisionedDatabase.VERSION` is the schema version; `Migrations.ALL` lists every migration. A JVM test checks they chain up to the version and that each version's exported schema is committed. `MigrationTest` (Robolectric, in the unit tests, so CI runs it) builds each old version from its exported JSON, adds rows, and opens it with the current database; Room then checks every table.
 - Version 2 (M7): adds `pantry_items`. Nothing else changes.
+- Version 3 (M8): adds four nullable price columns to `shopping_items` and the `last_prices` table.
 
 ## Indexes and constraints
 - `Recipe(name)` index for search (consider FTS4 later).
@@ -104,7 +118,7 @@ PantryItem  (id, key, displayName, ingredientId?, aisleId?, quantity?, unitId?, 
 A single JSON file with `schemaVersion`, and arrays for every table above (settings included). Import is **replace-all after confirmation**, wrapped in one transaction. Include a round-trip test: export, wipe, import, compare.
 
 As built (M6, `data/backup/`):
-- Top-level fields: `format` (always `"well-provisioned-backup"`), `schemaVersion` (2 since M7; version 1 files have no pantry and still restore), `exportedAt`, `settings` (week start, meals shown, unit preference, theme), then one array per table: `categories`, `aisles`, `units`, `tags`, `ingredients`, `recipes`, `recipeTags`, `recipeIngredients`, `mealPlanEntries`, `shoppingLists`, `shoppingItems`, `pantryItems`. Dates are ISO strings. Pretty-printed, rows in a stable order, so two backups diff cleanly.
+- Top-level fields: `format` (always `"well-provisioned-backup"`), `schemaVersion` (2 since M7, 3 since M8; older files still restore: no pantry or last prices, and the current tax rate stays), `exportedAt`, `settings` (week start, meals shown, unit preference, theme, sales tax), then one array per table: `categories`, `aisles`, `units`, `tags`, `ingredients`, `recipes`, `recipeTags`, `recipeIngredients`, `mealPlanEntries`, `shoppingLists`, `shoppingItems` (with their price columns), `pantryItems`, `lastPrices`. Dates are ISO strings. Pretty-printed, rows in a stable order, so two backups diff cleanly.
 - Import parses and checks the whole file before touching anything: unique ids, every reference present (recipe, ingredient, unit, aisle, list, leftovers source). A failure gives one of: not a backup, made by a newer version (`schemaVersion` above the app's), or damaged; data is unchanged.
 - Then, in one transaction: delete every table (children first), insert parents first, insert plan entries without their leftovers links, then set the links. Settings are written after the transaction; unknown setting values are skipped. Unknown JSON fields are ignored, so a later version can add fields without breaking older ones.
 - Files are picked with the system file picker (Storage Access Framework), so no storage permission. Files over 50 MB are refused.
