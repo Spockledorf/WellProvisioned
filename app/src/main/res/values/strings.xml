@@ -7,8 +7,6 @@
     <string name="nav_shop">Shop</string>
 
     <!-- Empty states -->
-    <string name="plan_empty_title">No meals planned yet</string>
-    <string name="plan_empty_message">Your week will appear here. Add a recipe, a note or leftovers to any day.</string>
     <string name="recipes_empty_title">No recipes yet</string>
     <string name="recipes_empty_message">Your recipes will appear here, ready to plan into the week.</string>
     <string name="shop_empty_title">Your shopping list is empty</string>
@@ -106,4 +104,59 @@
     <string name="editor_discard_message">Your changes to this recipe will be lost.</string>
     <string name="editor_discard">Discard</string>
     <string name="editor_keep_editing">Keep editing</string>
+
+    <!-- Meal slots -->
+    <string name="slot_breakfast">Breakfast</string>
+    <string name="slot_lunch">Lunch</string>
+    <string name="slot_dinner">Dinner</string>
+    <string name="slot_snack">Snack</string>
+
+    <!-- Plan -->
+    <string name="plan_title">Plan</string>
+    <string name="plan_week_range">%1$s – %2$s</string>
+    <string name="plan_previous_week">Previous week</string>
+    <string name="plan_next_week">Next week</string>
+    <string name="plan_this_week">This week</string>
+    <string name="plan_today">Today</string>
+    <string name="plan_add_meal">Add</string>
+    <string name="plan_copy_last_week">Copy last week</string>
+    <string name="plan_week_starts_on">Week starts on…</string>
+    <string name="plan_meals_shown">Meals shown…</string>
+    <plurals name="plan_copied">
+        <item quantity="one">Copied %1$d meal from last week</item>
+        <item quantity="other">Copied %1$d meals from last week</item>
+    </plurals>
+    <string name="plan_nothing_to_copy">Nothing to copy: last week is empty or this week is already full.</string>
+    <string name="plan_cleared">Cleared %1$s</string>
+    <string name="plan_restore_failed">Couldn\'t undo</string>
+    <string name="plan_leftovers">Leftovers</string>
+    <string name="plan_leftovers_from">Leftovers: %1$s</string>
+    <string name="plan_eat_out">Eating out</string>
+    <string name="plan_eat_out_detail">Eating out: %1$s</string>
+    <string name="plan_missing_recipe">Recipe no longer exists</string>
+    <string name="plan_cell_description">%1$s, %2$s: %3$s</string>
+    <string name="plan_cell_empty">nothing planned</string>
+    <string name="plan_cell_action">Edit meal</string>
+    <string name="plan_week_start_rolling">Today (rolling 7 days)</string>
+    <string name="plan_dialog_done">Done</string>
+
+    <!-- Slot editor -->
+    <string name="slot_editor_clear">Clear</string>
+    <string name="slot_type_recipe">Recipe</string>
+    <string name="slot_type_note">Note</string>
+    <string name="slot_type_leftovers">Leftovers</string>
+    <string name="slot_type_eat_out">Eat out</string>
+    <string name="slot_editor_search">Search recipes</string>
+    <string name="slot_editor_no_recipes">No recipes yet. Add some on the Recipes tab, or write a note instead.</string>
+    <string name="slot_editor_note">Note</string>
+    <string name="slot_editor_note_hint">e.g. Chicken salad</string>
+    <string name="slot_editor_eat_out">Where or what (optional)</string>
+    <string name="slot_editor_eat_out_hint">e.g. Date night</string>
+    <string name="slot_editor_leftovers_from">Leftovers from</string>
+    <string name="slot_editor_leftovers_unspecified">Not specified</string>
+    <string name="slot_editor_source">%1$s · %2$s %3$s</string>
+    <string name="slot_editor_selected">Selected</string>
+    <string name="slot_editor_save_failed">Couldn\'t save. Try again.</string>
+    <string name="slot_editor_note_required">Write a note, or pick another type.</string>
+
 </resources>

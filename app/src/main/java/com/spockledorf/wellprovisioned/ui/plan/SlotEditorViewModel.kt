@@ -1,0 +1,177 @@
+package com.spockledorf.wellprovisioned.ui.plan
+
+import androidx.lifecycle.SavedStateHandle
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import androidx.navigation.toRoute
+import com.spockledorf.wellprovisioned.domain.model.MealEntryType
+import com.spockledorf.wellprovisioned.domain.model.MealPlanEntry
+import com.spockledorf.wellprovisioned.domain.model.MealSlot
+import com.spockledorf.wellprovisioned.domain.model.RecipeSummary
+import com.spockledorf.wellprovisioned.domain.model.newId
+import com.spockledorf.wellprovisioned.domain.plan.leftoverSources
+import com.spockledorf.wellprovisioned.domain.recipes.RecipeFilter
+import com.spockledorf.wellprovisioned.domain.recipes.filterBy
+import com.spockledorf.wellprovisioned.domain.repository.MealPlanRepository
+import com.spockledorf.wellprovisioned.domain.repository.RecipeRepository
+import com.spockledorf.wellprovisioned.ui.navigation.SlotEditorRoute
+import dagger.hilt.android.lifecycle.HiltViewModel
+import java.time.LocalDate
+import javax.inject.Inject
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.receiveAsFlow
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+
+/** An earlier recipe meal that leftovers can come from. */
+public data class LeftoverOption(val entryId: String, val date: LocalDate, val slot: MealSlot, val recipeName: String)
+
+/** What the user is entering; kept apart from loaded data so switching type keeps their text. */
+public data class SlotDraft(
+    val type: MealEntryType = MealEntryType.RECIPE,
+    val recipeId: String? = null,
+    val query: String = "",
+    val note: String = "",
+    val eatOut: String = "",
+    val leftoversFromId: String? = null,
+    val showNoteError: Boolean = false,
+)
+
+public data class SlotEditorUiState(
+    val isLoading: Boolean = true,
+    val date: LocalDate,
+    val slot: MealSlot,
+    val draft: SlotDraft = SlotDraft(),
+    /** Recipes matching the search, favorites first. */
+    val recipes: List<RecipeSummary> = emptyList(),
+    val hasAnyRecipes: Boolean = false,
+    val leftoverOptions: List<LeftoverOption> = emptyList(),
+    /** Whether the slot already has an entry (so Clear makes sense). */
+    val isFilled: Boolean = false,
+)
+
+public sealed interface SlotEditorEvent {
+    public data object Saved : SlotEditorEvent
+
+    public data object SaveFailed : SlotEditorEvent
+}
+
+@HiltViewModel
+public class SlotEditorViewModel @Inject constructor(
+    savedStateHandle: SavedStateHandle,
+    private val plan: MealPlanRepository,
+    recipes: RecipeRepository,
+) : ViewModel() {
+
+    private val route = savedStateHandle.toRoute<SlotEditorRoute>()
+    public val date: LocalDate = LocalDate.ofEpochDay(route.epochDay)
+    public val slot: MealSlot = MealSlot.valueOf(route.slot)
+
+    private val draft = MutableStateFlow(SlotDraft())
+    private val loaded = MutableStateFlow<Loaded?>(null)
+    private val events = Channel<SlotEditorEvent>(Channel.BUFFERED)
+    private var existing: MealPlanEntry? = null
+
+    public val eventFlow: Flow<SlotEditorEvent> = events.receiveAsFlow()
+
+    public val uiState: StateFlow<SlotEditorUiState> =
+        combine(draft, loaded, recipes.observeRecipeSummaries()) { draft, loaded, summaries ->
+            val names = summaries.associate { it.id to it.name }
+            SlotEditorUiState(
+                isLoading = loaded == null,
+                date = date,
+                slot = slot,
+                draft = draft,
+                recipes = summaries.filterBy(RecipeFilter(query = draft.query))
+                    .sortedWith(compareByDescending<RecipeSummary> { it.isFavorite }.thenBy(String.CASE_INSENSITIVE_ORDER) { it.name }),
+                hasAnyRecipes = summaries.isNotEmpty(),
+                leftoverOptions = loaded?.sources.orEmpty().mapNotNull { entry ->
+                    entry.recipeId?.let(names::get)?.let { LeftoverOption(entry.id, entry.date, entry.slot, it) }
+                },
+                isFilled = loaded?.existing != null,
+            )
+        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), SlotEditorUiState(date = date, slot = slot))
+
+    init {
+        viewModelScope.launch {
+            val nearby = plan.entries(date.minusDays(LEFTOVER_LOOKBACK_DAYS), date)
+            val current = nearby.firstOrNull { it.date == date && it.slot == slot }
+            existing = current
+            if (current != null) draft.value = current.toDraft()
+            loaded.value = Loaded(current, leftoverSources(nearby, date, slot))
+        }
+    }
+
+    public fun onTypeChange(type: MealEntryType) {
+        draft.update { it.copy(type = type, showNoteError = false) }
+    }
+
+    public fun onQueryChange(query: String) {
+        draft.update { it.copy(query = query) }
+    }
+
+    public fun onNoteChange(note: String) {
+        draft.update { it.copy(note = note, showNoteError = it.showNoteError && note.isBlank()) }
+    }
+
+    public fun onEatOutChange(text: String) {
+        draft.update { it.copy(eatOut = text) }
+    }
+
+    public fun onLeftoversFromChange(entryId: String?) {
+        draft.update { it.copy(leftoversFromId = entryId) }
+    }
+
+    /** Picking a recipe fills the slot straight away. */
+    public fun onRecipePicked(recipeId: String) {
+        draft.update { it.copy(type = MealEntryType.RECIPE, recipeId = recipeId) }
+        save()
+    }
+
+    public fun save() {
+        val d = draft.value
+        val base = MealPlanEntry(date = date, slot = slot, type = d.type, id = existing?.id ?: newId())
+        val entry = when (d.type) {
+            MealEntryType.RECIPE -> base.copy(
+                recipeId = d.recipeId ?: return,
+                servingsOverride = existing?.servingsOverride?.takeIf { existing?.recipeId == d.recipeId },
+            )
+            MealEntryType.NOTE -> {
+                if (d.note.isBlank()) {
+                    draft.update { it.copy(showNoteError = true) }
+                    return
+                }
+                base.copy(text = d.note.trim())
+            }
+            MealEntryType.LEFTOVERS -> base.copy(leftoversFromEntryId = d.leftoversFromId)
+            MealEntryType.EAT_OUT -> base.copy(text = d.eatOut.trim().ifEmpty { null })
+        }
+        viewModelScope.launch {
+            plan.setEntry(entry)
+                .onSuccess { events.send(SlotEditorEvent.Saved) }
+                .onFailure { events.send(SlotEditorEvent.SaveFailed) }
+        }
+    }
+
+    private data class Loaded(val existing: MealPlanEntry?, val sources: List<MealPlanEntry>)
+
+    private fun MealPlanEntry.toDraft(): SlotDraft = SlotDraft(
+        type = type,
+        recipeId = recipeId,
+        note = if (type == MealEntryType.NOTE) text.orEmpty() else "",
+        eatOut = if (type == MealEntryType.EAT_OUT) text.orEmpty() else "",
+        leftoversFromId = leftoversFromEntryId,
+    )
+
+    private companion object {
+        /** Leftovers usually come from the last few days; two weeks is plenty. */
+        const val LEFTOVER_LOOKBACK_DAYS = 14L
+        const val STOP_TIMEOUT_MS = 5_000L
+    }
+}

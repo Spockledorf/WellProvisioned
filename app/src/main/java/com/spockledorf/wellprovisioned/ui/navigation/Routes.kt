@@ -3,8 +3,17 @@ package com.spockledorf.wellprovisioned.ui.navigation
 import kotlinx.serialization.Serializable
 
 /** Type-safe routes for Navigation Compose. */
+
+/** The Plan tab: week view and slot editor. */
+@Serializable
+public data object PlanGraph
+
 @Serializable
 public data object PlanRoute
+
+/** Edits one slot: [epochDay] is the date as LocalDate.toEpochDay(), [slot] a MealSlot name. */
+@Serializable
+public data class SlotEditorRoute(val epochDay: Long, val slot: String)
 
 /** The Recipes tab: list, detail and editor. */
 @Serializable

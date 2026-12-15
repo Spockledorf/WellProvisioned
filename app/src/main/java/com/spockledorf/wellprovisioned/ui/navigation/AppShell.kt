@@ -26,7 +26,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.spockledorf.wellprovisioned.R
-import com.spockledorf.wellprovisioned.ui.plan.PlanScreen
+import com.spockledorf.wellprovisioned.ui.plan.planGraph
 import com.spockledorf.wellprovisioned.ui.recipes.recipesGraph
 import com.spockledorf.wellprovisioned.ui.shop.ShopScreen
 import com.spockledorf.wellprovisioned.ui.theme.WellProvisionedTheme
@@ -38,7 +38,7 @@ private enum class TopLevelDestination(
     @StringRes val labelRes: Int,
     val icon: ImageVector,
 ) {
-    PLAN(PlanRoute, PlanRoute::class, R.string.nav_plan, Icons.Filled.DateRange),
+    PLAN(PlanGraph, PlanGraph::class, R.string.nav_plan, Icons.Filled.DateRange),
     RECIPES(RecipesGraph, RecipesGraph::class, R.string.nav_recipes, Icons.AutoMirrored.Filled.List),
     SHOP(ShopRoute, ShopRoute::class, R.string.nav_shop, Icons.Filled.ShoppingCart),
 }
@@ -49,8 +49,10 @@ public fun WellProvisionedAppShell(modifier: Modifier = Modifier) {
     val navController = rememberNavController()
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentDestination = backStackEntry?.destination
-    // The editor gets the whole screen (and room for the keyboard).
-    val showBottomBar = currentDestination?.hasRoute(RecipeEditorRoute::class) != true
+    // Editors get the whole screen (and room for the keyboard).
+    val showBottomBar = currentDestination?.let {
+        it.hasRoute(RecipeEditorRoute::class) || it.hasRoute(SlotEditorRoute::class)
+    } != true
 
     Scaffold(
         modifier = modifier,
@@ -81,12 +83,12 @@ public fun WellProvisionedAppShell(modifier: Modifier = Modifier) {
     ) { innerPadding ->
         NavHost(
             navController = navController,
-            startDestination = PlanRoute,
+            startDestination = PlanGraph,
             modifier = Modifier
                 .padding(innerPadding)
                 .consumeWindowInsets(innerPadding),
         ) {
-            composable<PlanRoute> { PlanScreen() }
+            planGraph(navController)
             recipesGraph(navController)
             composable<ShopRoute> { ShopScreen() }
         }

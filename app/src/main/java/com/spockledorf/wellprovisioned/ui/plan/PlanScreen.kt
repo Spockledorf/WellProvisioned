@@ -1,27 +1,433 @@
 package com.spockledorf.wellprovisioned.ui.plan
 
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.RadioButton
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.dp
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.spockledorf.wellprovisioned.R
-import com.spockledorf.wellprovisioned.ui.components.EmptyState
+import com.spockledorf.wellprovisioned.domain.model.MealSlot
+import com.spockledorf.wellprovisioned.domain.plan.DateRange
+import com.spockledorf.wellprovisioned.domain.plan.WeekStart
 import com.spockledorf.wellprovisioned.ui.theme.WellProvisionedTheme
+import java.time.DayOfWeek
+import java.time.LocalDate
+import java.time.format.TextStyle
 
-/** Plan tab. Placeholder until its milestone lands. */
+/** Test tags for the plan grid. */
+public object PlanTags {
+    public const val LIST: String = "plan"
+    public fun cell(date: LocalDate, slot: MealSlot): String = "cell:${date.toEpochDay()}:${slot.name}"
+}
+
 @Composable
-public fun PlanScreen(modifier: Modifier = Modifier) {
-    EmptyState(
-        title = stringResource(R.string.plan_empty_title),
-        message = stringResource(R.string.plan_empty_message),
-        modifier = modifier,
+public fun PlanScreen(
+    onEditSlot: (LocalDate, MealSlot) -> Unit,
+    viewModel: PlanViewModel = hiltViewModel(),
+) {
+    val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val snackbarHostState = remember { SnackbarHostState() }
+    val resources = LocalResources.current
+
+    LaunchedEffect(viewModel) {
+        viewModel.eventFlow.collect { event ->
+            when (event) {
+                is PlanEvent.Copied -> {
+                    val result = snackbarHostState.showSnackbar(
+                        message = resources.getQuantityString(R.plurals.plan_copied, event.count, event.count),
+                        actionLabel = resources.getString(R.string.action_undo),
+                        duration = SnackbarDuration.Long,
+                    )
+                    if (result == SnackbarResult.ActionPerformed) viewModel.undoCopy()
+                }
+                PlanEvent.NothingToCopy ->
+                    snackbarHostState.showSnackbar(resources.getString(R.string.plan_nothing_to_copy))
+                is PlanEvent.Cleared -> {
+                    val result = snackbarHostState.showSnackbar(
+                        message = resources.getString(R.string.plan_cleared, resources.getString(event.slot.labelRes())),
+                        actionLabel = resources.getString(R.string.action_undo),
+                        duration = SnackbarDuration.Long,
+                    )
+                    if (result == SnackbarResult.ActionPerformed) viewModel.undoClear()
+                }
+                PlanEvent.UndoFailed -> snackbarHostState.showSnackbar(resources.getString(R.string.plan_restore_failed))
+            }
+        }
+    }
+
+    PlanContent(
+        state = state,
+        snackbarHostState = snackbarHostState,
+        actions = PlanActions(
+            onPreviousWeek = viewModel::previousWeek,
+            onNextWeek = viewModel::nextWeek,
+            onThisWeek = viewModel::thisWeek,
+            onCopyLastWeek = viewModel::copyLastWeek,
+            onWeekStartChange = viewModel::setWeekStart,
+            onVisibleSlotsChange = viewModel::setVisibleSlots,
+            onEditSlot = onEditSlot,
+        ),
     )
 }
 
-@Preview(showBackground = true)
+public data class PlanActions(
+    val onPreviousWeek: () -> Unit = {},
+    val onNextWeek: () -> Unit = {},
+    val onThisWeek: () -> Unit = {},
+    val onCopyLastWeek: () -> Unit = {},
+    val onWeekStartChange: (WeekStart) -> Unit = {},
+    val onVisibleSlotsChange: (Set<MealSlot>) -> Unit = {},
+    val onEditSlot: (LocalDate, MealSlot) -> Unit = { _, _ -> },
+)
+
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun PlanScreenPreview() {
+public fun PlanContent(
+    state: PlanUiState,
+    actions: PlanActions,
+    modifier: Modifier = Modifier,
+    snackbarHostState: SnackbarHostState = remember { SnackbarHostState() },
+) {
+    var dialog by rememberSaveable { mutableStateOf(PlanDialog.NONE) }
+    when (dialog) {
+        PlanDialog.WEEK_START -> WeekStartDialog(
+            current = state.weekStart,
+            onSelect = {
+                actions.onWeekStartChange(it)
+                dialog = PlanDialog.NONE
+            },
+            onDismiss = { dialog = PlanDialog.NONE },
+        )
+        PlanDialog.MEALS -> MealsShownDialog(
+            visible = state.visibleSlots,
+            onChange = actions.onVisibleSlotsChange,
+            onDismiss = { dialog = PlanDialog.NONE },
+        )
+        PlanDialog.NONE -> Unit
+    }
+
+    Scaffold(
+        modifier = modifier,
+        contentWindowInsets = WindowInsets(0, 0, 0, 0),
+        snackbarHost = { SnackbarHost(snackbarHostState) },
+        topBar = {
+            TopAppBar(
+                title = {
+                    Column {
+                        Text(stringResource(R.string.plan_title))
+                        state.week?.let { week ->
+                            Text(
+                                stringResource(
+                                    R.string.plan_week_range,
+                                    formatDate(week.start, MONTH_DAY),
+                                    formatDate(week.end, MONTH_DAY),
+                                ),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+                },
+                actions = {
+                    if (!state.isCurrentWeek) {
+                        TextButton(onClick = actions.onThisWeek) { Text(stringResource(R.string.plan_this_week)) }
+                    }
+                    IconButton(onClick = actions.onPreviousWeek) {
+                        Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, stringResource(R.string.plan_previous_week))
+                    }
+                    IconButton(onClick = actions.onNextWeek) {
+                        Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, stringResource(R.string.plan_next_week))
+                    }
+                    OverflowMenu(
+                        onCopyLastWeek = actions.onCopyLastWeek,
+                        onWeekStart = { dialog = PlanDialog.WEEK_START },
+                        onMeals = { dialog = PlanDialog.MEALS },
+                    )
+                },
+            )
+        },
+    ) { padding ->
+        if (!state.isLoading) {
+            LazyColumn(
+                modifier = Modifier
+                    .padding(padding)
+                    .fillMaxSize()
+                    .testTag(PlanTags.LIST),
+                contentPadding = PaddingValues(16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                items(state.days, key = { it.date.toEpochDay() }) { day ->
+                    DayCard(day, onEditSlot = actions.onEditSlot)
+                }
+            }
+        }
+    }
+}
+
+private enum class PlanDialog { NONE, WEEK_START, MEALS }
+
+@Composable
+private fun OverflowMenu(onCopyLastWeek: () -> Unit, onWeekStart: () -> Unit, onMeals: () -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    Box {
+        IconButton(onClick = { open = true }) {
+            Icon(Icons.Filled.MoreVert, contentDescription = stringResource(R.string.action_more))
+        }
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            listOf(
+                R.string.plan_copy_last_week to onCopyLastWeek,
+                R.string.plan_week_starts_on to onWeekStart,
+                R.string.plan_meals_shown to onMeals,
+            ).forEach { (label, action) ->
+                DropdownMenuItem(
+                    text = { Text(stringResource(label)) },
+                    onClick = {
+                        open = false
+                        action()
+                    },
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun DayCard(day: PlanDayUi, onEditSlot: (LocalDate, MealSlot) -> Unit) {
+    val colors = if (day.isToday) {
+        CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)
+    } else {
+        CardDefaults.cardColors()
+    }
+    Card(colors = colors, modifier = Modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 4.dp)
+                .semantics(mergeDescendants = true) { heading() },
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Text(formatDate(day.date, DAY_LONG), style = MaterialTheme.typography.titleMedium)
+            if (day.isToday) {
+                Text(
+                    stringResource(R.string.plan_today),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.primary,
+                )
+            }
+        }
+        day.cells.forEachIndexed { index, cell ->
+            if (index > 0) HorizontalDivider(Modifier.padding(horizontal = 16.dp))
+            SlotRow(day.date, cell, onClick = { onEditSlot(day.date, cell.slot) })
+        }
+    }
+}
+
+@Composable
+private fun SlotRow(date: LocalDate, cell: PlanCellUi, onClick: () -> Unit) {
+    val slot = slotName(cell.slot)
+    val text = cell.content?.let { contentText(it) }
+    val description = stringResource(
+        R.string.plan_cell_description,
+        slot,
+        formatDate(date, DAY_LONG),
+        text ?: stringResource(R.string.plan_cell_empty),
+    )
+    val actionLabel = stringResource(R.string.plan_cell_action)
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 48.dp)
+            // Before clearAndSetSemantics, which would clear it.
+            .testTag(PlanTags.cell(date, cell.slot))
+            .clickable(onClickLabel = actionLabel, onClick = onClick)
+            .clearAndSetSemantics {
+                contentDescription = description
+                onClick(label = actionLabel) {
+                    onClick()
+                    true
+                }
+            }
+            .padding(horizontal = 16.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            slot,
+            style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.width(96.dp),
+        )
+        if (text != null) {
+            Text(
+                text,
+                style = MaterialTheme.typography.bodyLarge,
+                fontWeight = if (cell.content is SlotContent.Recipe) FontWeight.Medium else FontWeight.Normal,
+                modifier = Modifier.weight(1f),
+            )
+        } else {
+            Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Filled.Add, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                Text(
+                    stringResource(R.string.plan_add_meal),
+                    color = MaterialTheme.colorScheme.primary,
+                    style = MaterialTheme.typography.labelLarge,
+                    modifier = Modifier.padding(start = 4.dp),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun WeekStartDialog(current: WeekStart, onSelect: (WeekStart) -> Unit, onDismiss: () -> Unit) {
+    val locale = LocalConfiguration.current.locales[0]
+    val options = listOf<Pair<WeekStart, String>>(WeekStart.Today to stringResource(R.string.plan_week_start_rolling)) +
+        DayOfWeek.entries.map { WeekStart.On(it) to it.getDisplayName(TextStyle.FULL, locale) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.plan_week_starts_on)) },
+        text = {
+            Column {
+                options.forEach { (value, label) ->
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 48.dp)
+                            .selectable(selected = value == current, role = Role.RadioButton, onClick = { onSelect(value) }),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        RadioButton(selected = value == current, onClick = null)
+                        Text(label, modifier = Modifier.padding(start = 12.dp))
+                    }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.plan_dialog_done)) } },
+    )
+}
+
+@Composable
+private fun MealsShownDialog(visible: Set<MealSlot>, onChange: (Set<MealSlot>) -> Unit, onDismiss: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.plan_meals_shown)) },
+        text = {
+            Column {
+                MealSlot.entries.forEach { slot ->
+                    val checked = slot in visible
+                    // At least one meal stays shown.
+                    val enabled = !checked || visible.size > 1
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 48.dp)
+                            .toggleable(
+                                value = checked,
+                                enabled = enabled,
+                                role = Role.Checkbox,
+                                onValueChange = { onChange(if (it) visible + slot else visible - slot) },
+                            ),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Checkbox(checked = checked, onCheckedChange = null, enabled = enabled)
+                        Text(slotName(slot), modifier = Modifier.padding(start = 12.dp))
+                    }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.plan_dialog_done)) } },
+    )
+}
+
+@Preview(showBackground = true, heightDp = 900)
+@Composable
+private fun PlanPreview() {
+    val monday = LocalDate.of(2026, 12, 14)
     WellProvisionedTheme {
-        PlanScreen()
+        PlanContent(
+            state = PlanUiState(
+                isLoading = false,
+                week = DateRange(monday, monday.plusDays(6)),
+                days = listOf(
+                    PlanDayUi(
+                        monday, isToday = true,
+                        cells = listOf(
+                            PlanCellUi(MealSlot.BREAKFAST, null),
+                            PlanCellUi(MealSlot.LUNCH, SlotContent.Note("Chicken Salad")),
+                            PlanCellUi(MealSlot.DINNER, SlotContent.Recipe("Tortellini")),
+                        ),
+                    ),
+                    PlanDayUi(
+                        monday.plusDays(1), isToday = false,
+                        cells = listOf(
+                            PlanCellUi(MealSlot.BREAKFAST, null),
+                            PlanCellUi(MealSlot.LUNCH, SlotContent.Leftovers("Tortellini")),
+                            PlanCellUi(MealSlot.DINNER, SlotContent.EatOut("Date night")),
+                        ),
+                    ),
+                ),
+            ),
+            actions = PlanActions(),
+        )
     }
 }

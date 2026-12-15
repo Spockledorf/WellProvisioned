@@ -6,6 +6,7 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.junit4.AndroidComposeTestRule
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.rules.ActivityScenarioRule
@@ -49,8 +50,9 @@ class AppShellTest {
 
     @Test
     fun startsOnPlan() {
-        compose.onNodeWithText(text(R.string.nav_plan)).assertIsSelected()
-        compose.onNodeWithText(text(R.string.plan_empty_title)).assertIsDisplayed()
+        // The screen title says "Plan" too; the tab is the selectable one.
+        compose.onNode(hasText(text(R.string.nav_plan)) and isSelectable()).assertIsSelected()
+        compose.onNodeWithContentDescription(text(R.string.plan_next_week)).assertIsDisplayed()
     }
 
     @Test
@@ -63,7 +65,7 @@ class AppShellTest {
         compose.onNodeWithText(text(R.string.nav_shop)).performClick()
         compose.onNodeWithText(text(R.string.shop_empty_title)).assertIsDisplayed()
 
-        compose.onNodeWithText(text(R.string.nav_plan)).performClick()
-        compose.onNodeWithText(text(R.string.plan_empty_title)).assertIsDisplayed()
+        compose.onNode(hasText(text(R.string.nav_plan)) and isSelectable()).performClick()
+        compose.onNodeWithContentDescription(text(R.string.plan_next_week)).assertIsDisplayed()
     }
 }
