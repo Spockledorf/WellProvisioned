@@ -24,6 +24,12 @@ public interface MealPlanDao {
     @Query("SELECT * FROM meal_plan_entries WHERE date = :date AND slot = :slot")
     public suspend fun inSlot(date: LocalDate, slot: MealSlot): MealPlanEntryEntity?
 
+    @Query("SELECT * FROM meal_plan_entries WHERE id = :id")
+    public suspend fun byId(id: String): MealPlanEntryEntity?
+
+    @Query("SELECT * FROM meal_plan_entries WHERE recipeId = :recipeId")
+    public suspend fun byRecipe(recipeId: String): List<MealPlanEntryEntity>
+
     @Insert
     public suspend fun insert(entry: MealPlanEntryEntity)
 

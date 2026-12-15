@@ -8,13 +8,16 @@ import com.spockledorf.wellprovisioned.data.db.entity.RecipeIngredientEntity
 import com.spockledorf.wellprovisioned.data.db.entity.RecipeTagCrossRef
 import com.spockledorf.wellprovisioned.data.db.entity.TagEntity
 import com.spockledorf.wellprovisioned.data.repo.Mappers.toDomain
+import com.spockledorf.wellprovisioned.data.repo.Mappers.toEntity
 import com.spockledorf.wellprovisioned.data.repo.Mappers.toShoppingRecipe
 import com.spockledorf.wellprovisioned.data.repo.Mappers.toSummary
 import com.spockledorf.wellprovisioned.domain.model.Ingredient
+import com.spockledorf.wellprovisioned.domain.model.MealEntryType
 import com.spockledorf.wellprovisioned.domain.model.Recipe
 import com.spockledorf.wellprovisioned.domain.model.RecipeSummary
 import com.spockledorf.wellprovisioned.domain.model.isCompleteRecipe
 import com.spockledorf.wellprovisioned.domain.model.newId
+import com.spockledorf.wellprovisioned.domain.repository.DeletedRecipe
 import com.spockledorf.wellprovisioned.domain.repository.RecipeRepository
 import com.spockledorf.wellprovisioned.domain.shopping.IngredientNames
 import com.spockledorf.wellprovisioned.domain.shopping.ShoppingRecipe
@@ -123,11 +126,27 @@ public class RoomRecipeRepository @Inject constructor(
         return recipes.tagByName(name)?.id ?: tag.id
     }
 
-    override suspend fun deleteRecipe(id: String): Boolean = db.withTransaction {
-        val recipe = recipes.byId(id) ?: return@withTransaction false
-        plan.convertRecipeEntriesToNotes(id, recipe.name, clock.millis())
-        recipes.delete(id) > 0
+    override suspend fun setFavorite(id: String, favorite: Boolean) {
+        recipes.setFavorite(id, favorite, clock.millis())
     }
+
+    override suspend fun deleteRecipe(id: String): DeletedRecipe? = db.withTransaction {
+        val recipe = recipes.details(id)?.toDomain() ?: return@withTransaction null
+        val entries = plan.byRecipe(id).map { it.toDomain() }
+        plan.convertRecipeEntriesToNotes(id, recipe.name, clock.millis())
+        recipes.delete(id)
+        DeletedRecipe(recipe, entries)
+    }
+
+    override suspend fun restoreRecipe(deleted: DeletedRecipe): Result<Unit> =
+        saveRecipe(deleted.recipe).mapCatching {
+            db.withTransaction {
+                deleted.planEntries.forEach { original ->
+                    val current = plan.byId(original.id)
+                    if (current != null && current.type == MealEntryType.NOTE) plan.replaceSlot(original.toEntity())
+                }
+            }
+        }
 
     override suspend fun shoppingRecipes(ids: Collection<String>): Map<String, ShoppingRecipe> =
         ids.distinct().chunked(MAX_IDS_PER_QUERY)

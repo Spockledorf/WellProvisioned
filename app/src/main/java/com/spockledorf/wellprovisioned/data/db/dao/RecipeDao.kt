@@ -58,4 +58,7 @@ public interface RecipeDao {
 
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     public suspend fun insertTag(tag: TagEntity): Long
+
+    @Query("UPDATE recipes SET isFavorite = :favorite, updatedAt = :now WHERE id = :id")
+    public suspend fun setFavorite(id: String, favorite: Boolean, now: Long)
 }

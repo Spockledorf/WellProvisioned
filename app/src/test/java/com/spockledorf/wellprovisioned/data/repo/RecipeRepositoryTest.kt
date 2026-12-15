@@ -134,13 +134,46 @@ class RecipeRepositoryTest : RepositoryTest() {
         repo.saveRecipe(pizza)
         val date = LocalDate.of(2026, 12, 14)
         planRepo.setEntry(MealPlanEntry(date = date, slot = MealSlot.DINNER, type = MealEntryType.RECIPE, recipeId = "pizza")).getOrThrow()
-        assertTrue(repo.deleteRecipe("pizza"))
+        val deleted = repo.deleteRecipe("pizza")!!
+        assertEquals("Spinach Feta Pizza", deleted.recipe.name)
+        assertEquals(1, deleted.planEntries.size)
         val entry = planRepo.entries(date, date).single()
         assertEquals(MealEntryType.NOTE, entry.type)
         assertEquals("Spinach Feta Pizza", entry.text)
         assertNull(entry.recipeId)
         assertNull(repo.getRecipe("pizza"))
-        assertFalse(repo.deleteRecipe("pizza"))
+        assertNull(repo.deleteRecipe("pizza"))
+    }
+
+    @Test
+    fun undoDeleteRestoresTheRecipeAndItsPlanEntries() = runTest {
+        repo.saveRecipe(pizza)
+        val monday = LocalDate.of(2026, 12, 14)
+        val tuesday = monday.plusDays(1)
+        planRepo.setEntry(MealPlanEntry(date = monday, slot = MealSlot.DINNER, type = MealEntryType.RECIPE, recipeId = "pizza", servingsOverride = 3)).getOrThrow()
+        planRepo.setEntry(MealPlanEntry(date = tuesday, slot = MealSlot.DINNER, type = MealEntryType.RECIPE, recipeId = "pizza")).getOrThrow()
+        val deleted = repo.deleteRecipe("pizza")!!
+        // Meanwhile the user plans something else on Tuesday; undo must not overwrite it.
+        planRepo.setEntry(MealPlanEntry(date = tuesday, slot = MealSlot.DINNER, type = MealEntryType.EAT_OUT)).getOrThrow()
+
+        assertTrue(repo.restoreRecipe(deleted).isSuccess)
+        val restored = repo.getRecipe("pizza")!!
+        assertEquals(3, restored.ingredients.size)
+        assertEquals(listOf("Cheese", "pizza"), restored.tags)
+        val week = planRepo.entries(monday, tuesday)
+        assertEquals(listOf(MealEntryType.RECIPE, MealEntryType.EAT_OUT), week.map { it.type })
+        assertEquals("pizza", week[0].recipeId)
+        assertEquals(3, week[0].servingsOverride)
+    }
+
+    @Test
+    fun favoriteToggle() = runTest {
+        repo.saveRecipe(pizza)
+        now = 5_000L
+        repo.setFavorite("pizza", true)
+        assertTrue(repo.getRecipe("pizza")!!.isFavorite)
+        repo.setFavorite("pizza", false)
+        assertFalse(repo.getRecipe("pizza")!!.isFavorite)
     }
 
     @Test
