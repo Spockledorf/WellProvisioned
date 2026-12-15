@@ -374,4 +374,21 @@
         <item quantity="one">For %d serving</item>
         <item quantity="other">For %d servings</item>
     </plurals>
+
+    <!-- Import a recipe (M9) -->
+    <string name="import_title">Import recipe</string>
+    <string name="import_text_heading">Paste the recipe</string>
+    <string name="import_text_help">Copy a recipe from anywhere and paste it here. Works without internet. You can check everything before it is saved.</string>
+    <string name="import_text_label">Recipe text</string>
+    <string name="import_text_button">Read recipe</string>
+    <string name="import_link_heading">Or get it from a link</string>
+    <string name="import_link_help">Uses the internet once, only when you tap the button: the app asks that one page for its recipe.</string>
+    <string name="import_link_label">Recipe link</string>
+    <string name="import_link_button">Get recipe</string>
+    <string name="import_fetching">Getting the page…</string>
+    <string name="import_no_connection">No internet connection. Copy the recipe text from the page and paste it above instead; that works offline.</string>
+    <string name="import_no_recipe_on_page">Couldn\'t find a recipe on that page. Copy the recipe text and paste it above instead.</string>
+    <string name="import_no_recipe_in_text">Couldn\'t find a recipe in that text.</string>
+    <string name="import_not_a_link">That doesn\'t look like a web link. Links start with https://</string>
+    <string name="import_site_failed">The site didn\'t send the page. Try again later, or paste the recipe text above.</string>
 </resources>

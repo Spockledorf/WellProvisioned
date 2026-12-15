@@ -205,6 +205,26 @@ class AccessibilityTest {
     }
 
     @Test
+    @Config(qualifiers = "w320dp-h470dp")
+    fun importScreenAtNormalFontSize() = importScreen(fontScale = 1f)
+
+    @Test
+    @Config(qualifiers = "w320dp-h470dp")
+    fun importScreenAtDoubleFontSize() = importScreen(fontScale = 2f)
+
+    private fun importScreen(fontScale: Float) {
+        setShell(fontScale)
+        waitFor(hasText(text(R.string.nav_recipes)) and isSelectable())
+        compose.onNode(hasText(text(R.string.nav_recipes)) and isSelectable()).performClick()
+        waitFor(hasText("Easy Pancakes"))
+        compose.onNodeWithContentDescription(text(R.string.action_more)).performClick()
+        compose.onNodeWithText(text(R.string.import_title)).performClick()
+        waitFor(hasText(text(R.string.import_text_heading)))
+        check("Import recipe")
+        assertTrue("At font scale $fontScale:\n" + problems.joinToString("\n"), problems.isEmpty())
+    }
+
+    @Test
     fun cookModeAtNormalFontSize() = cookMode(fontScale = 1f)
 
     @Test

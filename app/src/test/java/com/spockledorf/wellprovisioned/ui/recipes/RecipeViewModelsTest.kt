@@ -3,17 +3,18 @@ package com.spockledorf.wellprovisioned.ui.recipes
 import androidx.lifecycle.SavedStateHandle
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.cash.turbine.test
+import com.spockledorf.wellprovisioned.data.importer.RecipeImporter
 import com.spockledorf.wellprovisioned.data.repo.RepositoryTest
 import com.spockledorf.wellprovisioned.data.repo.RoomRecipeRepository
 import com.spockledorf.wellprovisioned.data.repo.RoomReferenceDataRepository
 import com.spockledorf.wellprovisioned.domain.SeedUnits
 import com.spockledorf.wellprovisioned.domain.model.Recipe
 import com.spockledorf.wellprovisioned.domain.model.RecipeSummary
-import com.spockledorf.wellprovisioned.domain.repository.RecipeRepository
 import com.spockledorf.wellprovisioned.domain.recipes.RecipeField
+import com.spockledorf.wellprovisioned.domain.repository.RecipeRepository
+import java.io.IOException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import java.io.IOException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
@@ -47,7 +48,10 @@ class RecipeViewModelsTest : RepositoryTest() {
     }
 
     private fun editor(vararg args: Pair<String, Any?>) =
-        RecipeEditorViewModel(recipes, reference, SavedStateHandle(mapOf(*args)))
+        RecipeEditorViewModel(recipes, reference, importer, SavedStateHandle(mapOf(*args)))
+
+    /** These tests never import, so the network is never asked. */
+    private val importer by lazy { RecipeImporter(reference) { error("no network in this test") } }
 
     /** Waits for the editor to finish loading its recipe. */
     private suspend fun RecipeEditorViewModel.loaded() = uiState.first { !it.isLoading }

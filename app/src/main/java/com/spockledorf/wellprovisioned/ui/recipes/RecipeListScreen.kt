@@ -64,6 +64,7 @@ public fun RecipeListScreen(
     onRecipeClick: (String) -> Unit,
     onAddRecipe: () -> Unit,
     onOpenSettings: () -> Unit,
+    onImport: () -> Unit = {},
     viewModel: RecipeListViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -92,6 +93,7 @@ public fun RecipeListScreen(
         snackbarHostState = snackbarHostState,
         actions = RecipeListActions(
             onOpenSettings = onOpenSettings,
+            onImport = onImport,
             onQueryChange = viewModel::onQueryChange,
             onCategorySelected = viewModel::onCategorySelected,
             onTagToggled = viewModel::onTagToggled,
@@ -112,6 +114,7 @@ public data class RecipeListActions(
     val onRecipeClick: (String) -> Unit = {},
     val onAddRecipe: () -> Unit = {},
     val onOpenSettings: () -> Unit = {},
+    val onImport: () -> Unit = {},
 )
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -128,7 +131,12 @@ public fun RecipeListContent(
             TopAppBar(
                 title = { Text(stringResource(R.string.recipes_title)) },
                 actions = {
-                    OverflowMenu(listOf(MenuEntry(stringResource(R.string.settings_open), onClick = actions.onOpenSettings)))
+                    OverflowMenu(
+                        listOf(
+                            MenuEntry(stringResource(R.string.import_title), onClick = actions.onImport),
+                            MenuEntry(stringResource(R.string.settings_open), onClick = actions.onOpenSettings),
+                        ),
+                    )
                 },
             )
         },

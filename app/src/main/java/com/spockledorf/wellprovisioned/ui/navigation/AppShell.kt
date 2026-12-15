@@ -14,6 +14,7 @@ import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -51,8 +52,11 @@ private enum class TopLevelDestination(
 
 /** Bottom-navigation shell with the four top-level destinations: Plan, Recipes, Pantry, Shop. */
 @Composable
-public fun WellProvisionedAppShell(modifier: Modifier = Modifier) {
+public fun WellProvisionedAppShell(modifier: Modifier = Modifier, sharedText: String? = null) {
     val navController = rememberNavController()
+    LaunchedEffect(sharedText) {
+        if (sharedText != null) navController.navigate(ImportRoute(sharedText.take(MAX_SHARED_CHARS)))
+    }
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentDestination = backStackEntry?.destination
     // Editors get the whole screen (and room for the keyboard).
@@ -114,3 +118,6 @@ private fun WellProvisionedAppShellPreview() {
         WellProvisionedAppShell()
     }
 }
+
+/** Shared text is kept to a sane size; a recipe is far shorter. */
+private const val MAX_SHARED_CHARS = 20_000

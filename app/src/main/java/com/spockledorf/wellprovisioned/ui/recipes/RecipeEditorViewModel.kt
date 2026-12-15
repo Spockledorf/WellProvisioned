@@ -4,6 +4,7 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.navigation.toRoute
+import com.spockledorf.wellprovisioned.data.importer.RecipeImporter
 import com.spockledorf.wellprovisioned.domain.model.Category
 import com.spockledorf.wellprovisioned.domain.model.Dimension
 import com.spockledorf.wellprovisioned.domain.model.UnitDef
@@ -55,6 +56,7 @@ public sealed interface RecipeEditorEvent {
 public class RecipeEditorViewModel @Inject constructor(
     private val recipes: RecipeRepository,
     private val referenceData: ReferenceDataRepository,
+    private val importer: RecipeImporter,
     savedStateHandle: SavedStateHandle,
 ) : ViewModel() {
 
@@ -74,11 +76,13 @@ public class RecipeEditorViewModel @Inject constructor(
                 route.recipeId != null -> recipes.getRecipe(route.recipeId)?.toForm()
                 route.copyOfId != null ->
                     recipes.getRecipe(route.copyOfId)?.let { it.toCopyForm(route.copyName ?: it.name) }
+                route.fromImport -> importer.takeDraft()
                 else -> null
             } ?: RecipeForm()
-            initialForm = form
+            // An imported draft counts as unsaved changes, so leaving asks first.
+            initialForm = if (route.fromImport) RecipeForm() else form
             catalog = referenceData.unitCatalog()
-            state.update { it.copy(isLoading = false, isNew = form.id.isBlank(), form = form) }
+            state.update { it.copy(isLoading = false, isNew = form.id.isBlank(), form = form, hasChanges = form != initialForm) }
         }
         viewModelScope.launch {
             combine(referenceData.observeUnits(), referenceData.observeCategories(), ::Pair)

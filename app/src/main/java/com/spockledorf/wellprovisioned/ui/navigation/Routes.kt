@@ -34,7 +34,13 @@ public data class RecipeEditorRoute(
     val recipeId: String? = null,
     val copyOfId: String? = null,
     val copyName: String? = null,
+    /** Opens the draft that "Import recipe" made (M9). */
+    val fromImport: Boolean = false,
 )
+
+/** Import a recipe from pasted text or a link (M9); [text] is what was shared to the app. */
+@Serializable
+public data class ImportRoute(val text: String = "")
 
 /** Cook mode (M9) for a recipe; [servings] 0 means the recipe's own. */
 @Serializable

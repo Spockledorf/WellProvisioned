@@ -1,5 +1,6 @@
 package com.spockledorf.wellprovisioned
 
+import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -25,6 +26,12 @@ public class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         val themeModes = settings.settings.map { it.themeMode }.distinctUntilChanged()
+        // Text or a link shared to the app opens "Import recipe" (M9), once.
+        val shared = if (savedInstanceState == null && intent?.action == Intent.ACTION_SEND) {
+            intent.getStringExtra(Intent.EXTRA_TEXT)?.takeIf { it.isNotBlank() }
+        } else {
+            null
+        }
         setContent {
             val themeMode by themeModes.collectAsStateWithLifecycle(initialValue = ThemeMode.SYSTEM)
             val dark = when (themeMode) {
@@ -33,7 +40,7 @@ public class MainActivity : ComponentActivity() {
                 ThemeMode.DARK -> true
             }
             WellProvisionedTheme(darkTheme = dark) {
-                WellProvisionedAppShell()
+                WellProvisionedAppShell(sharedText = shared)
             }
         }
     }

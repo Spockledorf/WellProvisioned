@@ -9,6 +9,7 @@ import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.navigation
 import com.spockledorf.wellprovisioned.ui.navigation.CookModeRoute
+import com.spockledorf.wellprovisioned.ui.navigation.ImportRoute
 import com.spockledorf.wellprovisioned.ui.navigation.RecipeDetailRoute
 import com.spockledorf.wellprovisioned.ui.navigation.RecipeEditorRoute
 import com.spockledorf.wellprovisioned.ui.navigation.RecipesGraph
@@ -32,6 +33,7 @@ public fun NavGraphBuilder.recipesGraph(navController: NavController, onOpenSett
                 onRecipeClick = { id -> navController.navigate(RecipeDetailRoute(id)) },
                 onAddRecipe = { navController.navigate(RecipeEditorRoute()) },
                 onOpenSettings = onOpenSettings,
+                onImport = { navController.navigate(ImportRoute()) },
                 viewModel = viewModel,
             )
         }
@@ -44,6 +46,17 @@ public fun NavGraphBuilder.recipesGraph(navController: NavController, onOpenSett
                 },
                 onDelete = { id -> navController.deleteRecipeFromList(id) },
                 onCook = { id -> navController.navigate(CookModeRoute(id)) },
+            )
+        }
+        composable<ImportRoute> {
+            ImportRecipeScreen(
+                onBack = { navController.navigateUp() },
+                // The editor replaces the import screen; Back from it returns to the list.
+                onDraftReady = {
+                    navController.navigate(RecipeEditorRoute(fromImport = true)) {
+                        popUpTo<ImportRoute> { inclusive = true }
+                    }
+                },
             )
         }
         composable<RecipeEditorRoute> {
