@@ -16,6 +16,6 @@ public interface IngredientRepository {
      */
     public suspend fun findOrCreate(name: String): Result<Ingredient>
 
-    /** Sets where the ingredient is shopped; the choice sticks for future lists. */
-    public suspend fun setDefaultAisle(ingredientId: String, aisleId: String?)
+    /** Sets where the ingredient is shopped; the choice sticks. Fails for an unknown aisle. */
+    public suspend fun setDefaultAisle(ingredientId: String, aisleId: String?): Result<Unit>
 }

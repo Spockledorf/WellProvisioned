@@ -11,8 +11,11 @@ public interface MealPlanRepository {
 
     public suspend fun entries(start: LocalDate, end: LocalDate): List<MealPlanEntry>
 
-    /** Puts [entry] in its (date, slot), replacing whatever was there. */
-    public suspend fun setEntry(entry: MealPlanEntry)
+    /**
+     * Puts [entry] in its (date, slot), replacing whatever was there. Fails if a RECIPE entry has
+     * no recipe or its recipe does not exist.
+     */
+    public suspend fun setEntry(entry: MealPlanEntry): Result<Unit>
 
     public suspend fun clearSlot(date: LocalDate, slot: MealSlot)
 }

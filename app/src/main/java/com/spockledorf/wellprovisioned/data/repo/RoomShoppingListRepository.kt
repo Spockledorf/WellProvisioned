@@ -1,0 +1,120 @@
+package com.spockledorf.wellprovisioned.data.repo
+
+import com.spockledorf.wellprovisioned.data.db.WellProvisionedDatabase
+import com.spockledorf.wellprovisioned.data.db.entity.ShoppingItemEntity
+import com.spockledorf.wellprovisioned.data.db.entity.ShoppingListEntity
+import com.spockledorf.wellprovisioned.domain.model.ShoppingItem
+import com.spockledorf.wellprovisioned.domain.model.ShoppingList
+import com.spockledorf.wellprovisioned.domain.model.ShoppingStatus
+import com.spockledorf.wellprovisioned.domain.model.newId
+import com.spockledorf.wellprovisioned.domain.quantity.QuantityLine
+import com.spockledorf.wellprovisioned.domain.quantity.UnitCatalog
+import com.spockledorf.wellprovisioned.domain.repository.ReferenceDataRepository
+import com.spockledorf.wellprovisioned.domain.repository.ShoppingListRepository
+import java.time.Clock
+import javax.inject.Inject
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.builtins.ListSerializer
+
+public class RoomShoppingListRepository @Inject constructor(
+    db: WellProvisionedDatabase,
+    private val referenceData: ReferenceDataRepository,
+    private val clock: Clock,
+) : ShoppingListRepository {
+
+    private val dao = db.shoppingDao()
+
+    /** One stored quantity line: `{"q":1.5,"unit":"tsp"}`; unit is null for plain counts. */
+    @Serializable
+    internal data class StoredLine(
+        @SerialName("q") val quantity: Double,
+        @SerialName("unit") val unitId: String? = null,
+    )
+
+    private val lineList = ListSerializer(StoredLine.serializer())
+
+    override fun observeCurrentList(): Flow<ShoppingList?> = dao.observeCurrentList().map { it?.toDomain() }
+
+    override fun observeItems(listId: String): Flow<List<ShoppingItem>> = dao.observeItems(listId).map { rows ->
+        val catalog = referenceData.unitCatalog()
+        rows.map { it.toDomain(catalog) }
+    }
+
+    override suspend fun items(listId: String): List<ShoppingItem> {
+        val catalog = referenceData.unitCatalog()
+        return dao.items(listId).map { it.toDomain(catalog) }
+    }
+
+    override suspend fun replaceList(list: ShoppingList, items: List<ShoppingItem>) {
+        val now = clock.millis()
+        dao.replaceList(
+            ShoppingListEntity(list.id, list.startDate, list.endDate, list.generatedAt),
+            items.distinctBy { it.key }.map { it.copy(listId = list.id).toEntity(now) },
+        )
+    }
+
+    override suspend fun setStatus(itemId: String, status: ShoppingStatus) {
+        dao.setStatus(itemId, status, clock.millis())
+    }
+
+    override suspend fun addManualItem(listId: String, name: String): Result<ShoppingItem> {
+        val displayName = name.trim()
+        if (displayName.isEmpty()) return Result.failure(IllegalArgumentException("Item name is blank"))
+        val now = clock.millis()
+        val item = ShoppingItem(
+            id = newId(),
+            listId = listId,
+            key = ShoppingItem.MANUAL_KEY_PREFIX + newId(),
+            displayName = displayName,
+            isManual = true,
+            createdAt = now,
+            updatedAt = now,
+        )
+        return catchingSql { dao.insertItem(item.toEntity(now)) }.map { item }
+    }
+
+    override suspend fun deleteItem(itemId: String) {
+        dao.deleteItem(itemId)
+    }
+
+    override suspend fun clearBought(listId: String): Int = dao.deleteBought(listId)
+
+    private fun ShoppingListEntity.toDomain() = ShoppingList(id, startDate, endDate, generatedAt)
+
+    private fun ShoppingItem.toEntity(now: Long) = ShoppingItemEntity(
+        id = id,
+        listId = listId,
+        key = key,
+        ingredientId = ingredientId,
+        displayName = displayName,
+        aisleId = aisleId,
+        linesJson = Mappers.json.encodeToString(lineList, lines.map { StoredLine(it.quantity, it.unit?.id) }),
+        hasUnspecifiedAmount = hasUnspecifiedAmount,
+        status = status,
+        isManual = isManual,
+        sourceRecipeIdsJson = Mappers.encodeStrings(sourceRecipeIds.sorted()),
+        createdAt = createdAt.takeIf { it > 0 } ?: now,
+        updatedAt = now,
+    )
+
+    private fun ShoppingItemEntity.toDomain(catalog: UnitCatalog) = ShoppingItem(
+        id = id,
+        listId = listId,
+        key = key,
+        displayName = displayName,
+        // A line whose unit is no longer known keeps its amount as a plain count.
+        lines = runCatching { Mappers.json.decodeFromString(lineList, linesJson) }.getOrDefault(emptyList())
+            .map { QuantityLine(it.quantity, it.unitId?.let(catalog::byId)) },
+        hasUnspecifiedAmount = hasUnspecifiedAmount,
+        ingredientId = ingredientId,
+        aisleId = aisleId,
+        status = status,
+        isManual = isManual,
+        sourceRecipeIds = Mappers.decodeStrings(sourceRecipeIdsJson).toSet(),
+        createdAt = createdAt,
+        updatedAt = updatedAt,
+    )
+}
