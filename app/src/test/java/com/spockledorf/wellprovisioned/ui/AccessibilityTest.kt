@@ -41,6 +41,7 @@ import com.spockledorf.wellprovisioned.domain.repository.ShoppingListRepository
 import com.spockledorf.wellprovisioned.ui.navigation.WellProvisionedAppShell
 import com.spockledorf.wellprovisioned.ui.plan.PlanTags
 import com.spockledorf.wellprovisioned.ui.recipes.AddToPlanTags
+import com.spockledorf.wellprovisioned.ui.recipes.CookModeTags
 import com.spockledorf.wellprovisioned.ui.recipes.CookTags
 import com.spockledorf.wellprovisioned.ui.shop.ShopTags
 import com.spockledorf.wellprovisioned.ui.theme.WellProvisionedTheme
@@ -200,6 +201,28 @@ class AccessibilityTest {
         compose.onNodeWithText(text(R.string.recipe_cooked_it)).performClick()
         waitFor(hasTestTag(CookTags.row("oil")))
         check("Cooked-it dialog")
+        assertTrue("At font scale $fontScale:\n" + problems.joinToString("\n"), problems.isEmpty())
+    }
+
+    @Test
+    fun cookModeAtNormalFontSize() = cookMode(fontScale = 1f)
+
+    @Test
+    fun cookModeAtDoubleFontSize() = cookMode(fontScale = 2f)
+
+    private fun cookMode(fontScale: Float) {
+        setShell(fontScale)
+        waitFor(hasText(text(R.string.nav_recipes)) and isSelectable())
+        compose.onNode(hasText(text(R.string.nav_recipes)) and isSelectable()).performClick()
+        waitFor(hasText("Spinach Feta Pizza"))
+        compose.onNodeWithText("Spinach Feta Pizza").performScrollTo().performClick()
+        waitFor(SemanticsMatcher.expectValue(SemanticsProperties.ContentDescription, listOf(text(R.string.cook_mode_title))))
+        compose.onNodeWithContentDescription(text(R.string.cook_mode_title)).performClick()
+        waitFor(hasText(text(R.string.cook_mode_gather)))
+        check("Cook mode: ingredients")
+        compose.onNodeWithText(text(R.string.cook_mode_begin)).performClick()
+        waitFor(hasTestTag(CookModeTags.STEP))
+        check("Cook mode: a step")
         assertTrue("At font scale $fontScale:\n" + problems.joinToString("\n"), problems.isEmpty())
     }
 

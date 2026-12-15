@@ -8,6 +8,7 @@ import androidx.navigation.NavController
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.navigation
+import com.spockledorf.wellprovisioned.ui.navigation.CookModeRoute
 import com.spockledorf.wellprovisioned.ui.navigation.RecipeDetailRoute
 import com.spockledorf.wellprovisioned.ui.navigation.RecipeEditorRoute
 import com.spockledorf.wellprovisioned.ui.navigation.RecipesGraph
@@ -42,6 +43,7 @@ public fun NavGraphBuilder.recipesGraph(navController: NavController, onOpenSett
                     navController.navigate(RecipeEditorRoute(copyOfId = id, copyName = copyName))
                 },
                 onDelete = { id -> navController.deleteRecipeFromList(id) },
+                onCook = { id -> navController.navigate(CookModeRoute(id)) },
             )
         }
         composable<RecipeEditorRoute> {

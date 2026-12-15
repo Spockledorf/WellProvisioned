@@ -9,6 +9,7 @@ import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.navigation
 import com.spockledorf.wellprovisioned.domain.model.MealSlot
+import com.spockledorf.wellprovisioned.ui.navigation.CookModeRoute
 import com.spockledorf.wellprovisioned.ui.navigation.PlanGraph
 import com.spockledorf.wellprovisioned.ui.navigation.PlanRoute
 import com.spockledorf.wellprovisioned.ui.navigation.SlotEditorRoute
@@ -49,6 +50,7 @@ public fun NavGraphBuilder.planGraph(
                     planEntry?.savedStateHandle?.set(PlanViewModel.CLEAR_REQUEST_KEY, "${date.toEpochDay()}:${slot.name}")
                     navController.navigateUp()
                 },
+                onCook = { id, servings -> navController.navigate(CookModeRoute(id, servings ?: 0)) },
             )
         }
     }

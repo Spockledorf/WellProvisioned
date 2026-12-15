@@ -361,4 +361,17 @@
     <string name="add_to_plan_replaces_other">Replaces what is planned there</string>
     <string name="add_to_plan_done">Planned for %1$s, %2$s</string>
     <string name="add_to_plan_failed">Couldn\'t add it to the plan. Try again.</string>
+
+    <!-- Cook mode (M9) -->
+    <string name="cook_mode_title">Cook mode</string>
+    <string name="cook_mode_close">Leave cook mode</string>
+    <string name="cook_mode_gather">Gather the ingredients</string>
+    <string name="cook_mode_begin">Start cooking</string>
+    <string name="cook_mode_next">Next step</string>
+    <string name="cook_mode_back">Back</string>
+    <string name="cook_mode_step">Step %1$d of %2$d</string>
+    <plurals name="cook_mode_servings">
+        <item quantity="one">For %d serving</item>
+        <item quantity="other">For %d servings</item>
+    </plurals>
 </resources>

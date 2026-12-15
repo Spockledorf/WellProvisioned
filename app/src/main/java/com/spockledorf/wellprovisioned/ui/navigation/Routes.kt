@@ -36,6 +36,10 @@ public data class RecipeEditorRoute(
     val copyName: String? = null,
 )
 
+/** Cook mode (M9) for a recipe; [servings] 0 means the recipe's own. */
+@Serializable
+public data class CookModeRoute(val recipeId: String, val servings: Int = 0)
+
 @Serializable
 public data object PantryRoute
 

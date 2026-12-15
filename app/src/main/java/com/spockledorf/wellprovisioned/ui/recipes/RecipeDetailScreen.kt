@@ -19,6 +19,7 @@ import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -66,6 +67,8 @@ public fun RecipeDetailScreen(
     /** Recipe id and the name for the copy. */
     onDuplicate: (String, String) -> Unit,
     onDelete: (String) -> Unit,
+    /** Opens cook mode for the recipe (M9). */
+    onCook: (String) -> Unit = {},
     viewModel: RecipeDetailViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -80,6 +83,7 @@ public fun RecipeDetailScreen(
         actions = RecipeDetailActions(
             onCooked = viewModel::startCooking,
             onAddToPlan = viewModel::startPlanning,
+            onCook = { onCook(viewModel.recipeId) },
             onBack = onBack,
             onEdit = { onEdit(viewModel.recipeId) },
             onToggleFavorite = viewModel::toggleFavorite,
@@ -99,6 +103,7 @@ public data class RecipeDetailActions(
     /** "Cooked it: update pantry". */
     val onCooked: () -> Unit = {},
     val onAddToPlan: () -> Unit = {},
+    val onCook: () -> Unit = {},
 )
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -144,6 +149,9 @@ public fun RecipeDetailContent(
 @Composable
 private fun DetailActions(recipe: Recipe, actions: RecipeDetailActions) {
     var menuOpen by remember { mutableStateOf(false) }
+    IconButton(onClick = actions.onCook) {
+        Icon(Icons.Filled.PlayArrow, contentDescription = stringResource(R.string.cook_mode_title))
+    }
     IconButton(onClick = actions.onToggleFavorite) {
         if (recipe.isFavorite) {
             Icon(Icons.Filled.Favorite, stringResource(R.string.recipe_remove_favorite), tint = MaterialTheme.colorScheme.primary)
