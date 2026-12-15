@@ -3,6 +3,7 @@ package com.spockledorf.wellprovisioned.data.db
 import androidx.room.Database
 import androidx.room.RoomDatabase
 import androidx.room.TypeConverters
+import com.spockledorf.wellprovisioned.data.db.dao.BackupDao
 import com.spockledorf.wellprovisioned.data.db.dao.IngredientDao
 import com.spockledorf.wellprovisioned.data.db.dao.MealPlanDao
 import com.spockledorf.wellprovisioned.data.db.dao.RecipeDao
@@ -52,6 +53,8 @@ public abstract class WellProvisionedDatabase : RoomDatabase() {
     public abstract fun mealPlanDao(): MealPlanDao
 
     public abstract fun shoppingDao(): ShoppingDao
+
+    public abstract fun backupDao(): BackupDao
 
     public companion object {
         public const val NAME: String = "well_provisioned.db"

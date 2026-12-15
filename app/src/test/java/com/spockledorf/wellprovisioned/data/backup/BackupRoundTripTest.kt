@@ -1,0 +1,144 @@
+package com.spockledorf.wellprovisioned.data.backup
+
+import androidx.datastore.preferences.core.PreferenceDataStoreFactory
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.spockledorf.wellprovisioned.data.db.DatabaseTest
+import com.spockledorf.wellprovisioned.data.prefs.DataStoreSettingsRepository
+import com.spockledorf.wellprovisioned.data.repo.RoomIngredientRepository
+import com.spockledorf.wellprovisioned.data.repo.RoomMealPlanRepository
+import com.spockledorf.wellprovisioned.data.repo.RoomRecipeRepository
+import com.spockledorf.wellprovisioned.data.repo.RoomReferenceDataRepository
+import com.spockledorf.wellprovisioned.data.repo.RoomShoppingListRepository
+import com.spockledorf.wellprovisioned.data.seed.ReferenceDataSeeder
+import com.spockledorf.wellprovisioned.data.seed.SampleDataLoader
+import com.spockledorf.wellprovisioned.data.seed.SeedSource
+import com.spockledorf.wellprovisioned.data.shopping.ShoppingListGenerator
+import com.spockledorf.wellprovisioned.domain.model.MealEntryType
+import com.spockledorf.wellprovisioned.domain.model.MealPlanEntry
+import com.spockledorf.wellprovisioned.domain.model.MealSlot
+import com.spockledorf.wellprovisioned.domain.model.Recipe
+import com.spockledorf.wellprovisioned.domain.model.ShoppingStatus
+import com.spockledorf.wellprovisioned.domain.model.ThemeMode
+import com.spockledorf.wellprovisioned.domain.model.UnitPreference
+import com.spockledorf.wellprovisioned.domain.plan.DateRange
+import com.spockledorf.wellprovisioned.domain.plan.WeekStart
+import java.io.File
+import java.time.Clock
+import java.time.DayOfWeek
+import java.time.LocalDate
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+import org.junit.runner.RunWith
+
+/** DATA_MODEL.md "Backup format": export, wipe, import, compare. */
+@RunWith(AndroidJUnit4::class)
+class BackupRoundTripTest : DatabaseTest() {
+
+    @get:Rule
+    val folder = TemporaryFolder()
+
+    private val files = SeedSource { name ->
+        listOf(File("../seed", name), File("seed", name)).firstOrNull { it.exists() }?.readText()
+    }
+    private val monday = LocalDate.of(2026, 12, 14)
+    private val clock = Clock.systemUTC()
+    private lateinit var settings: DataStoreSettingsRepository
+
+    private fun TestScope.backup(): BackupManager {
+        settings = DataStoreSettingsRepository(
+            PreferenceDataStoreFactory.create(scope = backgroundScope) { File(folder.newFolder(), "s.preferences_pb") },
+        )
+        return BackupManager(db, settings, clock)
+    }
+
+    /** Sample recipes and week, a leftovers link, a shopping list with state, and settings. */
+    private suspend fun fillEverything() {
+        val reference = RoomReferenceDataRepository(db.referenceDataDao())
+        val recipes = RoomRecipeRepository(db, clock)
+        val plan = RoomMealPlanRepository(db, clock)
+        val shopping = RoomShoppingListRepository(db, reference, clock)
+        SampleDataLoader(ReferenceDataSeeder(db.referenceDataDao(), settings, files), reference, recipes, plan, files)
+            .load(monday)
+        val dinner = plan.entries(monday, monday).single { it.slot == MealSlot.DINNER }
+        plan.setEntry(
+            MealPlanEntry(monday.plusDays(1), MealSlot.BREAKFAST, MealEntryType.LEFTOVERS, leftoversFromEntryId = dinner.id),
+        ).getOrThrow()
+        recipes.setFavorite(SampleDataLoader.recipeId("Easy Pancakes"), true)
+        ShoppingListGenerator(
+            plan, recipes, RoomIngredientRepository(db.ingredientDao()), reference, settings, shopping, clock,
+        ).generate(DateRange(monday, monday.plusDays(6))).getOrThrow()
+        val listId = shopping.observeCurrentList().first()!!.id
+        shopping.setStatus(shopping.items(listId).first().id, ShoppingStatus.BOUGHT)
+        shopping.addManualItem(listId, "Paper towels").getOrThrow()
+        settings.setWeekStart(WeekStart.On(DayOfWeek.SUNDAY))
+        settings.setVisibleSlots(setOf(MealSlot.LUNCH, MealSlot.DINNER))
+        settings.setUnitPreference(UnitPreference.METRIC)
+        settings.setThemeMode(ThemeMode.DARK)
+    }
+
+    private suspend fun snapshot() = db.backupDao().let { dao ->
+        listOf(
+            dao.categories(), dao.aisles(), dao.units(), dao.tags(), dao.ingredients(), dao.recipes(),
+            dao.recipeTags(), dao.recipeIngredients(), dao.mealPlanEntries(), dao.shoppingLists(), dao.shoppingItems(),
+        )
+    }
+
+    @Test
+    fun exportWipeImportGivesTheSameData() = runTest {
+        val backup = backup()
+        fillEverything()
+        val before = snapshot()
+        val settingsBefore = settings.settings.first()
+        assertTrue(before.all { it.isNotEmpty() })
+
+        val json = backup.export()
+        db.clearAllTables()
+        settings.setWeekStart(WeekStart.Today)
+        settings.setUnitPreference(UnitPreference.US)
+        assertTrue(snapshot().all { it.isEmpty() })
+
+        val summary = backup.import(json).getOrThrow()
+        assertEquals(before, snapshot())
+        assertEquals(settingsBefore, settings.settings.first())
+        assertEquals(before[5].size, summary.recipes)
+        assertEquals(before[8].size, summary.planEntries)
+    }
+
+    @Test
+    fun importReplacesWhatIsThere() = runTest {
+        val backup = backup()
+        fillEverything()
+        val json = backup.export()
+        val before = snapshot()
+        // A recipe added after the backup is gone after restoring it.
+        RoomRecipeRepository(db, clock).saveRecipe(Recipe(id = "", name = "Added later")).getOrThrow()
+        backup.import(json).getOrThrow()
+        assertEquals(before, snapshot())
+    }
+
+    @Test
+    fun badFilesAreRejectedAndLeaveDataAlone() = runTest {
+        val backup = backup()
+        fillEverything()
+        val good = backup.export()
+        val before = snapshot()
+
+        suspend fun reason(json: String) = (backup.import(json).exceptionOrNull() as BackupException).reason
+        assertEquals(BackupException.Reason.NOT_A_BACKUP, reason("hello"))
+        assertEquals(BackupException.Reason.NOT_A_BACKUP, reason("""{"recipes": []}"""))
+        assertEquals(
+            BackupException.Reason.NEWER_VERSION,
+            reason(good.replaceFirst("\"schemaVersion\": ${BackupManager.SCHEMA_VERSION}", "\"schemaVersion\": 99")),
+        )
+        // A plan entry pointing at a recipe that is not in the file.
+        val dangling = good.replaceFirst("\"recipeId\": \"", "\"recipeId\": \"missing-")
+        assertEquals(BackupException.Reason.DAMAGED, reason(dangling))
+        assertEquals(before, snapshot())
+    }
+}
