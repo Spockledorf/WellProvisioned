@@ -58,18 +58,27 @@ MealPlanEntry (id, date, slot, type, recipeId?, text?, leftoversFromEntryId?, se
 ```
 ShoppingList  (id, startDate, endDate, generatedAt)
 
-ShoppingItem  (id, listId, key, ingredientId?, displayName, aisleId, linesJson,
-               status, isManual, sourceRecipeIdsJson, createdAt, updatedAt)
+ShoppingItem  (id, listId, key, ingredientId?, displayName, aisleId?, linesJson,
+               hasUnspecifiedAmount, status, isManual, sourceRecipeIdsJson, createdAt, updatedAt)
                 status = NEED | HAVE_AT_HOME | BOUGHT
 ```
 
 - `linesJson` holds the quantity lines that survived aggregation, e.g. `[{"q":1.5,"unit":"tsp"}]` or `[{"q":1,"unit":"cup"},{"q":8,"unit":"oz"}]` when units cannot be combined.
+- `unit` in a line is a unit id; a unit that no longer exists reads back as a plain count. `hasUnspecifiedAmount` marks items where some recipe gave no amount ("salt, to taste"); see the spec.
+- `aisleId` is null for items with no aisle yet (shown under "Other").
 - `key` is stable across regeneration: `normalizedName` of the ingredient. Manual items use `manual:<uuid>`.
 - **Regeneration merge:** for each aggregated key, update quantities and sources but **keep** `status`; keys that disappeared and were not `BOUGHT` are removed; manual items are untouched; keys that disappeared but were `BOUGHT` are kept so the user does not lose their trip record until they clear checked items.
 
 ## Settings (DataStore, not Room)
 
-`weekStartDay`, `visibleSlots`, `unitSystemPreference`, `themeMode`, `hasSeededReferenceData`.
+`weekStartDay` (default Monday), `visibleSlots` (default Breakfast, Lunch, Dinner; never empty), `unitSystemPreference` (US | METRIC, default US), `themeMode` (SYSTEM | LIGHT | DARK), `hasSeededReferenceData`. Unknown stored values fall back to the defaults.
+
+## Seeding
+- Reference data (categories, units, aisles) is inserted on first run from `seed/reference_data.json`, which is packaged as an app asset. Inserts ignore existing rows, so user edits survive; `hasSeededReferenceData` is set only after a successful load.
+- Units keep their seed ids (`tsp`, `cup`) because stored shopping lines refer to them. Categories and aisles get stable name-derived UUIDs, as do sample recipes, so loading the samples twice updates instead of duplicating.
+
+## Migrations
+- `WellProvisionedDatabase.VERSION` is the schema version; `Migrations.ALL` lists every migration. A JVM test checks they chain up to the version and that each version's exported schema is committed. The instrumented `MigrationTest` builds databases from the exported schemas.
 
 ## Indexes and constraints
 - `Recipe(name)` index for search (consider FTS4 later).

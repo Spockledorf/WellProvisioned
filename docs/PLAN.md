@@ -101,11 +101,12 @@ Work in order. Each milestone ends with a green build, passing tests, and a shor
 - **Done when:** every example in the spec is a passing unit test, with no Android dependencies in this code.
 
 ### M2: Data layer
-- [ ] Room entities, DAOs, relations, migrations setup with schema export on (see `docs/DATA_MODEL.md`)
-- [ ] Repositories exposing `Flow`
-- [ ] Reference-data seeding (categories, units, aisles) on first run
-- [ ] Sample-data loader from `seed/*.json`
-- [ ] Repository and DAO tests (in-memory Room)
+- [x] Room entities, DAOs, relations, migrations setup with schema export on (see `docs/DATA_MODEL.md`)
+- [x] Repositories exposing `Flow`
+- [x] Reference-data seeding (categories, units, aisles) on first run
+- [x] Sample-data loader from `seed/*.json`
+- [x] Repository and DAO tests (in-memory Room)
+- Notes: the seed/ folder ships as app assets (no copies). The sample-data loader exists; the first-run "load sample data" choice is UI work for a later milestone. The instrumented migration test compiles but needs a device to run.
 
 ### M3: Recipes
 - [ ] Recipe list with search and filters
