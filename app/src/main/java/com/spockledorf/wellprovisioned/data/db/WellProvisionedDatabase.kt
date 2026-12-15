@@ -38,7 +38,7 @@ import com.spockledorf.wellprovisioned.data.db.entity.UnitEntity
         ShoppingListEntity::class,
         ShoppingItemEntity::class,
     ],
-    version = 1,
+    version = WellProvisionedDatabase.VERSION,
     exportSchema = true,
 )
 @TypeConverters(Converters::class)
@@ -55,5 +55,8 @@ public abstract class WellProvisionedDatabase : RoomDatabase() {
 
     public companion object {
         public const val NAME: String = "well_provisioned.db"
+
+        /** Schema version. Bumping it needs a migration in [Migrations] and an exported schema. */
+        public const val VERSION: Int = 1
     }
 }

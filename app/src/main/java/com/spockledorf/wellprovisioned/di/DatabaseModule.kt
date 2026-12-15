@@ -2,6 +2,7 @@ package com.spockledorf.wellprovisioned.di
 
 import android.content.Context
 import androidx.room.Room
+import com.spockledorf.wellprovisioned.data.db.Migrations
 import com.spockledorf.wellprovisioned.data.db.WellProvisionedDatabase
 import com.spockledorf.wellprovisioned.data.db.dao.IngredientDao
 import com.spockledorf.wellprovisioned.data.db.dao.MealPlanDao
@@ -23,6 +24,7 @@ public object DatabaseModule {
     @Singleton
     public fun database(@ApplicationContext context: Context): WellProvisionedDatabase =
         Room.databaseBuilder(context, WellProvisionedDatabase::class.java, WellProvisionedDatabase.NAME)
+            .addMigrations(*Migrations.ALL)
             .build()
 
     @Provides
