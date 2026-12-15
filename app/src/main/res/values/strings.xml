@@ -198,4 +198,41 @@
         <item quantity="other">Cleared %1$d checked items</item>
     </plurals>
     <string name="plan_make_shopping_list">Make shopping list</string>
+
+    <!-- Settings -->
+    <string name="settings_title">Settings</string>
+    <string name="settings_open">Settings</string>
+    <string name="settings_section_plan">Plan</string>
+    <string name="settings_section_appearance">Appearance</string>
+    <string name="settings_section_data">Your data</string>
+    <string name="settings_section_about">About</string>
+    <string name="settings_week_start">Week starts on</string>
+    <string name="settings_meals_shown">Meals shown</string>
+    <string name="settings_theme">Theme</string>
+    <string name="settings_theme_system">Same as the system</string>
+    <string name="settings_theme_light">Light</string>
+    <string name="settings_theme_dark">Dark</string>
+    <string name="settings_backup">Back up to a file</string>
+    <string name="settings_backup_summary">Saves recipes, plans, the shopping list and settings to a file you choose.</string>
+    <string name="settings_restore">Restore from a file</string>
+    <string name="settings_restore_summary">Replaces everything in the app with a backup.</string>
+    <string name="settings_sample">Load sample recipes and week</string>
+    <string name="settings_sample_summary">Adds the sample recipes and fills this week with the sample meals.</string>
+    <string name="settings_version">Version %1$s</string>
+    <string name="settings_restore_confirm_title">Replace all your data?</string>
+    <string name="settings_restore_confirm_message">Everything in the app now (recipes, plans, the shopping list and settings) will be replaced by the backup. This can\'t be undone. Back up first if you might want it.</string>
+    <string name="settings_restore_confirm">Replace</string>
+    <string name="settings_sample_confirm_title">Load the sample data?</string>
+    <string name="settings_sample_confirm_message">Adds the sample recipes and fills this week with the sample meals. Meals already planned in those slots are replaced.</string>
+    <string name="settings_sample_confirm">Load</string>
+    <string name="settings_cancel">Cancel</string>
+    <string name="settings_backed_up">Backup saved</string>
+    <string name="settings_backup_failed">Couldn\'t save the backup. Try another place.</string>
+    <string name="settings_restored">Backup restored. Recipes: %1$d. Planned meals: %2$d.</string>
+    <string name="settings_restore_not_backup">That file isn\'t a Well Provisioned backup. Nothing was changed.</string>
+    <string name="settings_restore_newer">That backup is from a newer version of the app. Update the app, then try again. Nothing was changed.</string>
+    <string name="settings_restore_damaged">That backup is damaged. Nothing was changed.</string>
+    <string name="settings_restore_unreadable">Couldn\'t read that file. Nothing was changed.</string>
+    <string name="settings_sample_loaded">Sample data loaded. Recipes: %1$d. Planned meals: %2$d.</string>
+    <string name="settings_sample_partial">Sample data loaded, with some parts skipped. Recipes: %1$d. Planned meals: %2$d.</string>
 </resources>

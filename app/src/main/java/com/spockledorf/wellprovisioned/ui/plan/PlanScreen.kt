@@ -84,6 +84,7 @@ public object PlanTags {
 public fun PlanScreen(
     onEditSlot: (LocalDate, MealSlot) -> Unit,
     onOpenShop: () -> Unit,
+    onOpenSettings: () -> Unit,
     viewModel: PlanViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -128,6 +129,7 @@ public fun PlanScreen(
             onThisWeek = viewModel::thisWeek,
             onCopyLastWeek = viewModel::copyLastWeek,
             onMakeShoppingList = viewModel::makeShoppingList,
+            onOpenSettings = onOpenSettings,
             onWeekStartChange = viewModel::setWeekStart,
             onVisibleSlotsChange = viewModel::setVisibleSlots,
             onEditSlot = onEditSlot,
@@ -141,6 +143,7 @@ public data class PlanActions(
     val onThisWeek: () -> Unit = {},
     val onCopyLastWeek: () -> Unit = {},
     val onMakeShoppingList: () -> Unit = {},
+    val onOpenSettings: () -> Unit = {},
     val onWeekStartChange: (WeekStart) -> Unit = {},
     val onVisibleSlotsChange: (Set<MealSlot>) -> Unit = {},
     val onEditSlot: (LocalDate, MealSlot) -> Unit = { _, _ -> },
@@ -209,6 +212,7 @@ public fun PlanContent(
                         onCopyLastWeek = actions.onCopyLastWeek,
                         onWeekStart = { dialog = PlanDialog.WEEK_START },
                         onMeals = { dialog = PlanDialog.MEALS },
+                        onSettings = actions.onOpenSettings,
                     )
                 },
             )
@@ -239,6 +243,7 @@ private fun OverflowMenu(
     onCopyLastWeek: () -> Unit,
     onWeekStart: () -> Unit,
     onMeals: () -> Unit,
+    onSettings: () -> Unit,
 ) {
     var open by remember { mutableStateOf(false) }
     Box {
@@ -251,6 +256,7 @@ private fun OverflowMenu(
                 R.string.plan_copy_last_week to onCopyLastWeek,
                 R.string.plan_week_starts_on to onWeekStart,
                 R.string.plan_meals_shown to onMeals,
+                R.string.settings_open to onSettings,
             ).forEach { (label, action) ->
                 DropdownMenuItem(
                     text = { Text(stringResource(label)) },
@@ -352,7 +358,7 @@ private fun SlotRow(date: LocalDate, cell: PlanCellUi, onClick: () -> Unit) {
 }
 
 @Composable
-private fun WeekStartDialog(current: WeekStart, onSelect: (WeekStart) -> Unit, onDismiss: () -> Unit) {
+internal fun WeekStartDialog(current: WeekStart, onSelect: (WeekStart) -> Unit, onDismiss: () -> Unit) {
     val locale = LocalConfiguration.current.locales[0]
     val options = listOf<Pair<WeekStart, String>>(WeekStart.Today to stringResource(R.string.plan_week_start_rolling)) +
         DayOfWeek.entries.map { WeekStart.On(it) to it.getDisplayName(TextStyle.FULL, locale) }
@@ -380,7 +386,7 @@ private fun WeekStartDialog(current: WeekStart, onSelect: (WeekStart) -> Unit, o
 }
 
 @Composable
-private fun MealsShownDialog(visible: Set<MealSlot>, onChange: (Set<MealSlot>) -> Unit, onDismiss: () -> Unit) {
+internal fun MealsShownDialog(visible: Set<MealSlot>, onChange: (Set<MealSlot>) -> Unit, onDismiss: () -> Unit) {
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.plan_meals_shown)) },

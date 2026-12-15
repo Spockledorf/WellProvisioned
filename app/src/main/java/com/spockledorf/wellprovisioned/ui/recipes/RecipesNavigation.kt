@@ -14,7 +14,7 @@ import com.spockledorf.wellprovisioned.ui.navigation.RecipesGraph
 import com.spockledorf.wellprovisioned.ui.navigation.RecipesRoute
 
 /** The Recipes tab: list, detail and editor. */
-public fun NavGraphBuilder.recipesGraph(navController: NavController) {
+public fun NavGraphBuilder.recipesGraph(navController: NavController, onOpenSettings: () -> Unit) {
     navigation<RecipesGraph>(startDestination = RecipesRoute) {
         composable<RecipesRoute> { entry ->
             val viewModel: RecipeListViewModel = hiltViewModel()
@@ -30,6 +30,7 @@ public fun NavGraphBuilder.recipesGraph(navController: NavController) {
             RecipeListScreen(
                 onRecipeClick = { id -> navController.navigate(RecipeDetailRoute(id)) },
                 onAddRecipe = { navController.navigate(RecipeEditorRoute()) },
+                onOpenSettings = onOpenSettings,
                 viewModel = viewModel,
             )
         }

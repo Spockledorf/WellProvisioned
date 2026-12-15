@@ -79,6 +79,8 @@ import com.spockledorf.wellprovisioned.domain.shopping.ShoppingListText
 import com.spockledorf.wellprovisioned.domain.shopping.ShoppingSections
 import com.spockledorf.wellprovisioned.domain.shopping.arrangeShoppingList
 import com.spockledorf.wellprovisioned.ui.components.EmptyState
+import com.spockledorf.wellprovisioned.ui.components.MenuEntry
+import com.spockledorf.wellprovisioned.ui.components.OverflowMenu
 import com.spockledorf.wellprovisioned.ui.plan.MONTH_DAY
 import com.spockledorf.wellprovisioned.ui.plan.formatDate
 import com.spockledorf.wellprovisioned.ui.theme.WellProvisionedTheme
@@ -93,7 +95,7 @@ public object ShopTags {
 private const val AT_HOME_KEY = "atHome"
 
 @Composable
-public fun ShopScreen(viewModel: ShopViewModel = hiltViewModel()) {
+public fun ShopScreen(onOpenSettings: () -> Unit, viewModel: ShopViewModel = hiltViewModel()) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
     val resources = LocalResources.current
@@ -149,6 +151,7 @@ public fun ShopScreen(viewModel: ShopViewModel = hiltViewModel()) {
             onRefresh = viewModel::refresh,
             onMakeForThisWeek = viewModel::makeForThisWeek,
             onClearChecked = viewModel::clearChecked,
+            onOpenSettings = onOpenSettings,
             onShare = {
                 val text = ShoppingListText.format(shareTitle.orEmpty(), state.sections, otherAisle, plusSome)
                 val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text)
@@ -167,6 +170,7 @@ public data class ShopActions(
     val onMakeForThisWeek: () -> Unit = {},
     val onClearChecked: () -> Unit = {},
     val onShare: () -> Unit = {},
+    val onOpenSettings: () -> Unit = {},
 )
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -203,12 +207,19 @@ public fun ShopContent(
                         IconButton(onClick = actions.onRefresh, enabled = !state.isGenerating) {
                             Icon(Icons.Filled.Refresh, contentDescription = stringResource(R.string.shop_refresh))
                         }
-                        ShopMenu(
-                            canClear = state.sections.boughtCount > 0,
-                            onClearChecked = actions.onClearChecked,
-                            onMakeForThisWeek = actions.onMakeForThisWeek,
-                        )
                     }
+                    OverflowMenu(
+                        listOfNotNull(
+                            MenuEntry(
+                                stringResource(R.string.shop_clear_checked),
+                                enabled = state.sections.boughtCount > 0,
+                                onClick = actions.onClearChecked,
+                            ).takeIf { state.list != null },
+                            MenuEntry(stringResource(R.string.shop_make_list), onClick = actions.onMakeForThisWeek)
+                                .takeIf { state.list != null },
+                            MenuEntry(stringResource(R.string.settings_open), onClick = actions.onOpenSettings),
+                        ),
+                    )
                 },
             )
         },
@@ -280,33 +291,6 @@ private fun Subtitle(list: ShoppingList, sections: ShoppingSections) {
         style = MaterialTheme.typography.bodyMedium,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
-}
-
-@Composable
-private fun ShopMenu(canClear: Boolean, onClearChecked: () -> Unit, onMakeForThisWeek: () -> Unit) {
-    var open by remember { mutableStateOf(false) }
-    Box {
-        IconButton(onClick = { open = true }) {
-            Icon(Icons.Filled.MoreVert, contentDescription = stringResource(R.string.action_more))
-        }
-        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-            DropdownMenuItem(
-                text = { Text(stringResource(R.string.shop_clear_checked)) },
-                enabled = canClear,
-                onClick = {
-                    open = false
-                    onClearChecked()
-                },
-            )
-            DropdownMenuItem(
-                text = { Text(stringResource(R.string.shop_make_list)) },
-                onClick = {
-                    open = false
-                    onMakeForThisWeek()
-                },
-            )
-        }
-    }
 }
 
 @Composable

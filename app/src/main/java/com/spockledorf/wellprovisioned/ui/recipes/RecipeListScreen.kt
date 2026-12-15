@@ -49,6 +49,8 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.spockledorf.wellprovisioned.R
+import com.spockledorf.wellprovisioned.ui.components.MenuEntry
+import com.spockledorf.wellprovisioned.ui.components.OverflowMenu
 import com.spockledorf.wellprovisioned.domain.model.Category
 import com.spockledorf.wellprovisioned.domain.recipes.RecipeFilter
 import com.spockledorf.wellprovisioned.ui.components.EmptyState
@@ -59,6 +61,7 @@ import com.spockledorf.wellprovisioned.ui.theme.WellProvisionedTheme
 public fun RecipeListScreen(
     onRecipeClick: (String) -> Unit,
     onAddRecipe: () -> Unit,
+    onOpenSettings: () -> Unit,
     viewModel: RecipeListViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -86,6 +89,7 @@ public fun RecipeListScreen(
         state = state,
         snackbarHostState = snackbarHostState,
         actions = RecipeListActions(
+            onOpenSettings = onOpenSettings,
             onQueryChange = viewModel::onQueryChange,
             onCategorySelected = viewModel::onCategorySelected,
             onTagToggled = viewModel::onTagToggled,
@@ -105,6 +109,7 @@ public data class RecipeListActions(
     val onClearFilters: () -> Unit = {},
     val onRecipeClick: (String) -> Unit = {},
     val onAddRecipe: () -> Unit = {},
+    val onOpenSettings: () -> Unit = {},
 )
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -117,7 +122,14 @@ public fun RecipeListContent(
 ) {
     Scaffold(
         modifier = modifier,
-        topBar = { TopAppBar(title = { Text(stringResource(R.string.recipes_title)) }) },
+        topBar = {
+            TopAppBar(
+                title = { Text(stringResource(R.string.recipes_title)) },
+                actions = {
+                    OverflowMenu(listOf(MenuEntry(stringResource(R.string.settings_open), onClick = actions.onOpenSettings)))
+                },
+            )
+        },
         floatingActionButton = {
             // The content-slot form keeps the label in the accessibility tree.
             ExtendedFloatingActionButton(onClick = actions.onAddRecipe) {

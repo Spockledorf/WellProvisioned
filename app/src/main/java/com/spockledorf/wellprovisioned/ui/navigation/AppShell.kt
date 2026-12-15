@@ -29,6 +29,7 @@ import androidx.navigation.compose.rememberNavController
 import com.spockledorf.wellprovisioned.R
 import com.spockledorf.wellprovisioned.ui.plan.planGraph
 import com.spockledorf.wellprovisioned.ui.recipes.recipesGraph
+import com.spockledorf.wellprovisioned.ui.settings.SettingsScreen
 import com.spockledorf.wellprovisioned.ui.shop.ShopScreen
 import com.spockledorf.wellprovisioned.ui.theme.WellProvisionedTheme
 import kotlin.reflect.KClass
@@ -52,7 +53,7 @@ public fun WellProvisionedAppShell(modifier: Modifier = Modifier) {
     val currentDestination = backStackEntry?.destination
     // Editors get the whole screen (and room for the keyboard).
     val showBottomBar = currentDestination?.let {
-        it.hasRoute(RecipeEditorRoute::class) || it.hasRoute(SlotEditorRoute::class)
+        it.hasRoute(RecipeEditorRoute::class) || it.hasRoute(SlotEditorRoute::class) || it.hasRoute(SettingsRoute::class)
     } != true
 
     Scaffold(
@@ -81,9 +82,11 @@ public fun WellProvisionedAppShell(modifier: Modifier = Modifier) {
                 .padding(innerPadding)
                 .consumeWindowInsets(innerPadding),
         ) {
-            planGraph(navController, onOpenShop = { navController.navigateToTab(ShopRoute) })
-            recipesGraph(navController)
-            composable<ShopRoute> { ShopScreen() }
+            val openSettings = { navController.navigate(SettingsRoute) { launchSingleTop = true } }
+            planGraph(navController, onOpenShop = { navController.navigateToTab(ShopRoute) }, onOpenSettings = openSettings)
+            recipesGraph(navController, onOpenSettings = openSettings)
+            composable<ShopRoute> { ShopScreen(onOpenSettings = openSettings) }
+            composable<SettingsRoute> { SettingsScreen(onBack = { navController.navigateUp() }) }
         }
     }
 }
