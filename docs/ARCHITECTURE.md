@@ -28,11 +28,12 @@ Use the **latest stable** versions of everything. Take versions from the Android
 com.spockledorf.wellprovisioned
 ├── WellProvisionedApp.kt        // @HiltAndroidApp
 ├── MainActivity.kt
-├── di/                          // Hilt modules
+├── di/                          // Hilt modules; NetworkModule binds the only network use (M9)
 ├── domain/                      // PURE KOTLIN, no android.* imports
 │   ├── model/                   // Recipe, Ingredient, Unit, MealSlot, ShoppingItem, ...
 │   ├── quantity/                // Quantity parsing, formatting, unit conversion
 │   ├── cart/                    // Cart totals, estimated tax, prices as typed (M8)
+│   ├── importer/                // Recipe text, ingredient lines and schema.org JSON-LD to an editor draft (M9)
 │   ├── pantry/                  // Pantry rules: taking it off the list, restocking, aisle groups
 │   ├── plan/                    // Weeks, week start, copy week, leftovers
 │   ├── recipes/                 // Recipe filtering and the editor form
@@ -45,13 +46,14 @@ com.spockledorf.wellprovisioned
 │   ├── pantry/                  // PantryStocker (checked items in) and PantryCook (cooked recipe out), with undo
 │   ├── shopping/                // ShoppingListGenerator: plan to saved list, less the pantry
 │   ├── backup/                  // Export and import
+│   ├── importer/                // RecipeImporter (text or link to a draft) and the HTTPS page fetcher (M9)
 │   └── prefs/                   // DataStore
 └── ui/
     ├── theme/
     ├── navigation/
     ├── components/              // Shared composables
     ├── plan/                    // week view, slot editor
-    ├── recipes/                 // list, detail, editor
+    ├── recipes/                 // list, detail, editor, cook mode, import, add to plan, "Cooked it"
     ├── pantry/                  // Pantry tab and its add/edit dialog
     ├── shop/                    // list, cart bar, price dialog, add to cart
     └── settings/
@@ -63,7 +65,7 @@ Rules:
 - Room entities are separate from domain models; map at the repository boundary.
 - IDs are `String` UUIDs (not auto-increment longs), so a future sync feature needs no migration.
 - Dates are `java.time.LocalDate`; never store a date as text in a local format.
-- Money and prices are out of scope. Quantities are `Double` plus a unit, never `Float`.
+- Money is whole cents in a `Long`, rounded half up (M8). Quantities are `Double` plus a unit, never `Float`.
 
 ## Data flow
 
@@ -103,6 +105,6 @@ Nested: `RecipeDetail(id)`, `RecipeEditor(id?)`, `SlotEditor(date, slot)`, `Sett
 GitHub Actions on push and pull request: set up JDK, run `assembleDebug`, `testDebugUnitTest`, `lint`. Cache Gradle. No secrets needed. Do not add signing keys to the repo.
 
 ## Security and privacy
-- The network is used for one thing only: "Import from link" (M9), when the user taps it. One HTTPS GET of that page with the platform HTTP client (no new library), a timeout and a size limit; the page's schema.org Recipe data is read and nothing else is sent or kept. Everything else works with no service or internet; with no connection the import says so and suggests pasting the text instead.
+- The network is used for one thing only: "Import from link" (M9), when the user taps it. One HTTPS GET of that page with the platform HTTP client (no new library), a timeout and a size limit (2 MB read; http links are asked for over https; cleartext traffic is off); the page's schema.org Recipe data is read and nothing else is sent or kept. The fetcher sits behind `RecipeFetcher` so tests use a saved page and never the network. Everything else works with no service or internet; with no connection the import says so and suggests pasting the text instead.
 - No analytics or third-party SDKs.
 - Never commit `local.properties`, keystores, or `google-services.json` with real keys.

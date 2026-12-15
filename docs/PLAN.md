@@ -41,11 +41,13 @@ Full analysis of the workbook, including its limits and quirks, is in `docs/SPRE
 - First-run option to load the sample data in `seed/`
 
 ### Should have (soon after MVP)
-- Scale a recipe's servings; scaled amounts flow into the shopping list (M9: servings per planned meal)
-- Import a recipe: from pasted or shared text (offline), or from a web page link using the page's schema.org Recipe data (M9)
-- Cook mode (screen on, step-by-step, tick off ingredients) (M9)
+All done; see the milestones.
 
-Done already:
+Done:
+- Servings per planned meal; scaled amounts flow into the shopping list (M9)
+- Import a recipe from pasted or shared text (offline), or from a link using the page's schema.org Recipe data (M9)
+- Cook mode: screen on, ingredients to tick, one step at a time (M9)
+- US or metric units (M9)
 - Copy a previous week's plan (M2)
 - Light and dark themes, with Material You dynamic color on Android 12 and later (M6)
 - Pantry staples ("always have") left off the list automatically (M7)
@@ -167,13 +169,13 @@ A running total while shopping.
 - Notes: money is whole cents, never a floating-point amount; per-unit prices round half up. A price is per lb, oz, kg, g or each; the amount and unit start from the list. Checked items without a price are counted under the subtotal, so it is clear the total is short. The last price is kept by item name, also after the list is cleared. The cart's Compose tests run at Robolectric's default size, as for the pantry dialogs. On the emulator, the migration to version 3 kept the list, and $2.50 + $3.49/lb x 1.6 lb gave $8.08, tax $0.48, total $8.56. Instrumented tests were not run.
 
 ### M9: Servings, cook mode, import, units
-- [ ] Settings: units, US customary by default, metric as an option; amounts on the recipe page, in cook mode and on the list follow it
-- [ ] Servings per planned meal: set in the slot editor; shown on the plan; the list scales with it
-- [ ] "Add to plan" from a recipe page: pick the day and meal (and servings)
-- [ ] "Cooked it: update pantry" from the Plan tab, using that meal's servings
-- [ ] Cook mode: screen stays on, ingredients to tick (scaled), one step at a time, "Cooked it" at the end; from the recipe page and the plan
-- [ ] Import from text, offline: paste, or share selected text from any app; ingredients and steps are split out and open in the editor to check before saving
-- [ ] Import from a link: one HTTPS request when tapped, read the page's schema.org Recipe; works by sharing a link to the app too. With no connection it says so and suggests pasting the text. The only network use in the app.
+- [x] Settings: units, US customary by default, metric as an option; amounts on the recipe page, in cook mode and on the list follow it
+- [x] Servings per planned meal: set in the slot editor; shown on the plan; the list scales with it
+- [x] "Add to plan" from a recipe page: pick the day and meal (and servings)
+- [x] "Cooked it: update pantry" from the Plan tab, using that meal's servings
+- [x] Cook mode: screen stays on, ingredients to tick (scaled), one step at a time, "Cooked it" at the end; from the recipe page and the plan
+- [x] Import from text, offline: paste, or share selected text from any app; ingredients and steps are split out and open in the editor to check before saving
+- [x] Import from a link: one HTTPS request when tapped, read the page's schema.org Recipe; works by sharing a link to the app too. With no connection it says so and suggests pasting the text. The only network use in the app.
 - **Done when:** a recipe planned for 8 instead of 4 doubles its list amounts; metric shows the list and recipe in g and ml; cook mode walks a recipe and ends in "Cooked it"; pasted recipe text and a saved recipe page (a test fixture, no network) both become a reviewable recipe; with the network unavailable the link import fails gracefully and nothing else is affected.
 
 ### M10+: Later

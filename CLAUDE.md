@@ -27,7 +27,7 @@ Kotlin, Jetpack Compose + Material 3, MVVM with `StateFlow`, Navigation Compose,
 - **Small commits** with clear messages (`feat:`, `fix:`, `test:`, `docs:`, `chore:`). Commit after each working step. Never commit a broken build.
 - **Verify before claiming done:** run build, unit tests and lint, and report the actual results. If something was not run, say so.
 - **No new dependency** without a one-line justification in the commit message. Prefer the platform and the libraries already listed.
-- **Ask, do not guess,** on the open questions in `docs/PLAN.md` section 7 (sync backend, units, distribution; GitHub, package name and slots are decided there).
+- **Ask, do not guess,** on the open questions in `docs/PLAN.md` section 7 (sync backend, distribution; GitHub, package name, slots and units are decided there).
 - **Do not create the GitHub repository, push, or add a remote** without the user's explicit go-ahead.
 - Keep `docs/` accurate: update it when a decision changes.
 
