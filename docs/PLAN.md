@@ -94,10 +94,10 @@ Work in order. Each milestone ends with a green build, passing tests, and a shor
 - **Done when:** `./gradlew assembleDebug testDebugUnitTest lint` passes and the app launches to the three-tab shell.
 
 ### M1: Domain core (pure Kotlin, test first)
-- [ ] `Quantity` parsing and formatting (fractions, mixed numbers, unicode)
-- [ ] `Unit` model and conversion within VOLUME and WEIGHT
-- [ ] Ingredient name normalization
-- [ ] Shopping list aggregation per `docs/SHOPPING_LIST_SPEC.md`
+- [x] `Quantity` parsing and formatting (fractions, mixed numbers, unicode)
+- [x] `Unit` model and conversion within VOLUME and WEIGHT
+- [x] Ingredient name normalization
+- [x] Shopping list aggregation per `docs/SHOPPING_LIST_SPEC.md`
 - **Done when:** every example in the spec is a passing unit test, with no Android dependencies in this code.
 
 ### M2: Data layer

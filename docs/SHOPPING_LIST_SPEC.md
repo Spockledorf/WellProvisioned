@@ -94,6 +94,20 @@ Quantities use the seed data; many come straight from the sample recipes.
 
 Fix any arithmetic you find in this table while writing the tests; the **rules** above win over the table if they disagree, and note the correction in the commit message.
 
+### Clarifications (decided while implementing M1)
+
+These follow the written rules where the text and the examples disagreed or were silent.
+
+- **Friendly amounts** include whole numbers and mixed numbers (whole plus one friendly fraction). "Within 2%" is measured against the whole value.
+- **One line per class** (3.6) means one line per distinct unit for SIZE and COUNT: `2 small` and `1 large` stay two lines (example 9).
+- **`each`** (blank abbreviation) is the same as no unit. A VOLUME or WEIGHT unit with no `toBase` behaves like a COUNT unit.
+- **The 0.5% epsilon** applies to every ladder step, so `999 ml` shows `1 l`.
+- **Decimal fallback** stays in the unit the ladder chose. In practice, above about 1 tbsp the step down nearly always finds a friendly amount (`0.43 cup` shows `6 7/8 tbsp`), so decimals mostly appear for tiny amounts.
+- **Unit labels:** a unit with a real abbreviation shows it unchanged (`2 tsp`, `8 oz`); a unit whose abbreviation is the word itself pluralizes from `singular` and `plural`, judged on the displayed amount (`1/2 cup`, `4 cups`, `3 cloves`).
+- **Metric** means every combined amount uses a unit with `system = METRIC` (new seed field), or the user prefers metric.
+- **Examples 11, 12, 16 and 17** are tested through `PlanNeeds.needsFor`, since scaling and entry types are applied there before `aggregate`.
+- **Result order** from `aggregate` is display name A to Z; aisle order (section 8) is applied by the data layer.
+
 ## 6. Ingredient identity (normalization)
 
 `normalizedName` = lowercase, trim, collapse internal whitespace, remove punctuation, then a light singularization for the last word (`eggs` → `egg`, `tomatoes` → `tomato`, `berries` → `berry`; leave words ending in `ss` or `us`, and a small exceptions list).
