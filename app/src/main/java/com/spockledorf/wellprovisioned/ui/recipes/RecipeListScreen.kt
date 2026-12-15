@@ -49,11 +49,13 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.spockledorf.wellprovisioned.R
-import com.spockledorf.wellprovisioned.ui.components.MenuEntry
-import com.spockledorf.wellprovisioned.ui.components.OverflowMenu
 import com.spockledorf.wellprovisioned.domain.model.Category
 import com.spockledorf.wellprovisioned.domain.recipes.RecipeFilter
 import com.spockledorf.wellprovisioned.ui.components.EmptyState
+import com.spockledorf.wellprovisioned.ui.components.LoadErrorState
+import com.spockledorf.wellprovisioned.ui.components.LoadingState
+import com.spockledorf.wellprovisioned.ui.components.MenuEntry
+import com.spockledorf.wellprovisioned.ui.components.OverflowMenu
 import com.spockledorf.wellprovisioned.ui.theme.WellProvisionedTheme
 
 /** The Recipes tab: search, filter chips, the list, and undo after a delete. */
@@ -141,7 +143,8 @@ public fun RecipeListContent(
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
     ) { padding ->
         when {
-            state.isLoading -> Unit
+            state.loadFailed -> LoadErrorState(Modifier.padding(padding))
+            state.isLoading -> LoadingState(Modifier.padding(padding))
             state.totalCount == 0 -> EmptyState(
                 title = stringResource(R.string.recipes_empty_title),
                 message = stringResource(R.string.recipes_empty_message),

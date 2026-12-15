@@ -24,6 +24,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.receiveAsFlow
@@ -51,6 +52,8 @@ public data class PlanDayUi(val date: LocalDate, val isToday: Boolean, val cells
 
 public data class PlanUiState(
     val isLoading: Boolean = true,
+    /** The plan could not be read; shown instead of the week. */
+    val loadFailed: Boolean = false,
     val week: DateRange? = null,
     val isCurrentWeek: Boolean = true,
     val days: List<PlanDayUi> = emptyList(),
@@ -133,6 +136,7 @@ public class PlanViewModel @Inject constructor(
                 )
             }
         }
+        .catch { emit(PlanUiState(isLoading = false, loadFailed = true)) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), PlanUiState())
 
     public fun previousWeek() {

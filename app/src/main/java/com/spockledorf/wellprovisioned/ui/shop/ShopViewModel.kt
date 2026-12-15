@@ -22,6 +22,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
@@ -33,6 +34,8 @@ import kotlinx.coroutines.launch
 
 public data class ShopUiState(
     val isLoading: Boolean = true,
+    /** The list could not be read; shown instead of it. */
+    val loadFailed: Boolean = false,
     val list: ShoppingList? = null,
     val sections: ShoppingSections = ShoppingSections(emptyList(), emptyList()),
     val isGenerating: Boolean = false,
@@ -87,6 +90,7 @@ public class ShopViewModel @Inject constructor(
                 )
             }
         }
+        .catch { emit(ShopUiState(isLoading = false, loadFailed = true)) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), ShopUiState())
 
     /** Checks an item off, or puts it back on the list. */

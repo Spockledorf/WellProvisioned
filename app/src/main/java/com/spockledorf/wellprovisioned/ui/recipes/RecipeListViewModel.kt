@@ -16,6 +16,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
@@ -33,6 +34,8 @@ public data class RecipeListItem(
 
 public data class RecipeListUiState(
     val isLoading: Boolean = true,
+    /** The recipes could not be read; shown instead of the list. */
+    val loadFailed: Boolean = false,
     /** How many recipes exist before filtering; 0 means show the first-run empty state. */
     val totalCount: Int = 0,
     val recipes: List<RecipeListItem> = emptyList(),
@@ -78,7 +81,9 @@ public class RecipeListViewModel @Inject constructor(
             tags = all.allTags(),
             filter = filter,
         )
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), RecipeListUiState())
+    }
+        .catch { emit(RecipeListUiState(isLoading = false, loadFailed = true)) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), RecipeListUiState())
 
     public fun onQueryChange(query: String) {
         filter.update { it.copy(query = query) }

@@ -50,6 +50,8 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.spockledorf.wellprovisioned.R
 import com.spockledorf.wellprovisioned.domain.model.Recipe
+import com.spockledorf.wellprovisioned.ui.components.LoadErrorState
+import com.spockledorf.wellprovisioned.ui.components.LoadingState
 import com.spockledorf.wellprovisioned.ui.theme.WellProvisionedTheme
 
 @Composable
@@ -108,7 +110,8 @@ public fun RecipeDetailContent(
         },
     ) { padding ->
         when (state) {
-            RecipeDetailUiState.Loading -> Unit
+            RecipeDetailUiState.Loading -> LoadingState(Modifier.padding(padding))
+            RecipeDetailUiState.Failed -> LoadErrorState(Modifier.padding(padding))
             RecipeDetailUiState.NotFound -> Box(
                 Modifier
                     .padding(padding)

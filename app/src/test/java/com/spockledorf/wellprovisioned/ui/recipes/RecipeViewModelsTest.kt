@@ -8,10 +8,15 @@ import com.spockledorf.wellprovisioned.data.repo.RoomRecipeRepository
 import com.spockledorf.wellprovisioned.data.repo.RoomReferenceDataRepository
 import com.spockledorf.wellprovisioned.domain.SeedUnits
 import com.spockledorf.wellprovisioned.domain.model.Recipe
+import com.spockledorf.wellprovisioned.domain.model.RecipeSummary
+import com.spockledorf.wellprovisioned.domain.repository.RecipeRepository
 import com.spockledorf.wellprovisioned.domain.recipes.RecipeField
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import java.io.IOException
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
@@ -135,6 +140,15 @@ class RecipeViewModelsTest : RepositoryTest() {
         assertEquals(null, recipes.getRecipe("tacos"))
         vm.undoDelete()
         assertEquals("Tacos", recipes.observeRecipe("tacos").first { it != null }!!.name)
+    }
+
+    @Test
+    fun aReadFailureShowsTheErrorState() = runTest {
+        val broken = object : RecipeRepository by recipes {
+            override fun observeRecipeSummaries(): Flow<List<RecipeSummary>> = flow { throw IOException("disk") }
+        }
+        val state = RecipeListViewModel(broken, reference).uiState.first { !it.isLoading }
+        assertTrue(state.loadFailed)
     }
 
     private suspend fun app.cash.turbine.ReceiveTurbine<RecipeListUiState>.awaitLoaded(): RecipeListUiState {

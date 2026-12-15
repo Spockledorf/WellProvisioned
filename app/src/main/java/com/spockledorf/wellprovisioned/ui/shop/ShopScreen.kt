@@ -79,6 +79,8 @@ import com.spockledorf.wellprovisioned.domain.shopping.ShoppingListText
 import com.spockledorf.wellprovisioned.domain.shopping.ShoppingSections
 import com.spockledorf.wellprovisioned.domain.shopping.arrangeShoppingList
 import com.spockledorf.wellprovisioned.ui.components.EmptyState
+import com.spockledorf.wellprovisioned.ui.components.LoadErrorState
+import com.spockledorf.wellprovisioned.ui.components.LoadingState
 import com.spockledorf.wellprovisioned.ui.components.MenuEntry
 import com.spockledorf.wellprovisioned.ui.components.OverflowMenu
 import com.spockledorf.wellprovisioned.ui.plan.MONTH_DAY
@@ -227,7 +229,8 @@ public fun ShopContent(
         Column(Modifier.padding(padding).fillMaxSize()) {
             if (state.isGenerating) LinearProgressIndicator(Modifier.fillMaxWidth())
             when {
-                state.isLoading -> Unit
+                state.loadFailed -> LoadErrorState()
+                state.isLoading -> LoadingState()
                 state.list == null -> Column(
                     Modifier.fillMaxSize(),
                     horizontalAlignment = Alignment.CenterHorizontally,

@@ -69,6 +69,8 @@ import com.spockledorf.wellprovisioned.R
 import com.spockledorf.wellprovisioned.domain.model.MealSlot
 import com.spockledorf.wellprovisioned.domain.plan.DateRange
 import com.spockledorf.wellprovisioned.domain.plan.WeekStart
+import com.spockledorf.wellprovisioned.ui.components.LoadErrorState
+import com.spockledorf.wellprovisioned.ui.components.LoadingState
 import com.spockledorf.wellprovisioned.ui.theme.WellProvisionedTheme
 import java.time.DayOfWeek
 import java.time.LocalDate
@@ -218,7 +220,11 @@ public fun PlanContent(
             )
         },
     ) { padding ->
-        if (!state.isLoading) {
+        when {
+            state.loadFailed -> LoadErrorState(Modifier.padding(padding))
+            state.isLoading -> LoadingState(Modifier.padding(padding))
+        }
+        if (!state.isLoading && !state.loadFailed) {
             LazyColumn(
                 modifier = Modifier
                     .padding(padding)

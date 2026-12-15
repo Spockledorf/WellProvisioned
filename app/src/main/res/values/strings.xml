@@ -235,4 +235,9 @@
     <string name="settings_restore_unreadable">Couldn\'t read that file. Nothing was changed.</string>
     <string name="settings_sample_loaded">Sample data loaded. Recipes: %1$d. Planned meals: %2$d.</string>
     <string name="settings_sample_partial">Sample data loaded, with some parts skipped. Recipes: %1$d. Planned meals: %2$d.</string>
+
+    <!-- Loading and error states -->
+    <string name="state_loading">Loading</string>
+    <string name="state_error_title">Couldn\'t load this</string>
+    <string name="state_error_message">Something went wrong reading your data. Close and reopen the app. If it keeps happening, restore a backup from Settings.</string>
 </resources>

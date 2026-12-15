@@ -14,6 +14,7 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -30,6 +31,9 @@ public sealed interface RecipeDetailUiState {
 
     /** Deleted, or a stale link. */
     public data object NotFound : RecipeDetailUiState
+
+    /** The recipe could not be read. */
+    public data object Failed : RecipeDetailUiState
 
     public data class Loaded(
         val recipe: Recipe,
@@ -66,7 +70,9 @@ public class RecipeDetailViewModel @Inject constructor(
                 },
             )
         }
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(RecipeListViewModel.STOP_TIMEOUT_MS), RecipeDetailUiState.Loading)
+    }
+        .catch { emit(RecipeDetailUiState.Failed) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(RecipeListViewModel.STOP_TIMEOUT_MS), RecipeDetailUiState.Loading)
 
     public fun toggleFavorite() {
         val loaded = uiState.value as? RecipeDetailUiState.Loaded ?: return
