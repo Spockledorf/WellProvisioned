@@ -63,6 +63,7 @@ class AppShellTest {
         compose.onNode(hasText(text(R.string.nav_recipes)) and isSelectable()).assertIsSelected()
 
         compose.onNodeWithText(text(R.string.nav_shop)).performClick()
+        waitForText(text(R.string.shop_empty_title))
         compose.onNodeWithText(text(R.string.shop_empty_title)).assertIsDisplayed()
 
         compose.onNode(hasText(text(R.string.nav_plan)) and isSelectable()).performClick()

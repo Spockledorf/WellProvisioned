@@ -159,4 +159,43 @@
     <string name="slot_editor_save_failed">Couldn\'t save. Try again.</string>
     <string name="slot_editor_note_required">Write a note, or pick another type.</string>
 
+
+    <!-- Shop -->
+    <string name="shop_title">Shopping list</string>
+    <string name="shop_subtitle">%1$s – %2$s · %3$s</string>
+    <plurals name="shop_left">
+        <item quantity="one">%1$d left</item>
+        <item quantity="other">%1$d left</item>
+    </plurals>
+    <string name="shop_all_done">All done</string>
+    <string name="shop_make_list">Make list for this week</string>
+    <string name="shop_refresh">Update from plan</string>
+    <string name="shop_share">Share list</string>
+    <string name="shop_clear_checked">Clear checked items</string>
+    <string name="shop_add_item">Add an item</string>
+    <string name="shop_add">Add</string>
+    <string name="shop_other_aisle">Other</string>
+    <string name="shop_already_have">Already have (%1$d)</string>
+    <string name="shop_plus_some">plus some</string>
+    <string name="shop_some">some</string>
+    <string name="shop_have_it">I have it at home</string>
+    <string name="shop_need_it">Put back on the list</string>
+    <string name="shop_delete">Delete</string>
+    <string name="shop_item_options">Options for %1$s</string>
+    <string name="shop_expanded">Expanded</string>
+    <string name="shop_collapsed">Collapsed</string>
+    <string name="shop_share_title">Well Provisioned: Shopping list (%1$s to %2$s)</string>
+    <plurals name="shop_generated">
+        <item quantity="one">%1$d item on the list</item>
+        <item quantity="other">%1$d items on the list</item>
+    </plurals>
+    <string name="shop_generated_none">No recipes planned this week, so there is nothing to buy yet.</string>
+    <string name="shop_generate_failed">Couldn\'t make the list. Try again.</string>
+    <string name="shop_add_failed">Couldn\'t add that item.</string>
+    <string name="shop_removed">Removed %1$s</string>
+    <plurals name="shop_cleared">
+        <item quantity="one">Cleared %1$d checked item</item>
+        <item quantity="other">Cleared %1$d checked items</item>
+    </plurals>
+    <string name="plan_make_shopping_list">Make shopping list</string>
 </resources>

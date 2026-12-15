@@ -2,6 +2,7 @@ package com.spockledorf.wellprovisioned.ui.plan
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.spockledorf.wellprovisioned.data.shopping.ShoppingListGenerator
 import com.spockledorf.wellprovisioned.domain.model.AppSettings
 import com.spockledorf.wellprovisioned.domain.model.MealEntryType
 import com.spockledorf.wellprovisioned.domain.model.MealPlanEntry
@@ -65,6 +66,11 @@ public sealed interface PlanEvent {
     public data class Cleared(val slot: MealSlot) : PlanEvent
 
     public data object UndoFailed : PlanEvent
+
+    /** The shopping list for the shown week is ready; the screen opens the Shop tab. */
+    public data object ShoppingListMade : PlanEvent
+
+    public data object ShoppingListFailed : PlanEvent
 }
 
 /** Turns an entry into what its slot shows. */
@@ -87,6 +93,7 @@ public class PlanViewModel @Inject constructor(
     private val plan: MealPlanRepository,
     recipes: RecipeRepository,
     private val settings: SettingsRepository,
+    private val shoppingList: ShoppingListGenerator,
     clock: Clock,
 ) : ViewModel() {
 
@@ -170,6 +177,16 @@ public class PlanViewModel @Inject constructor(
         val ids = lastCopied
         lastCopied = emptyList()
         if (ids.isNotEmpty()) viewModelScope.launch { plan.deleteEntries(ids) }
+    }
+
+    /** Makes (or updates) the shopping list for the week on screen. */
+    public fun makeShoppingList() {
+        val week = uiState.value.week ?: return
+        viewModelScope.launch {
+            shoppingList.generate(week)
+                .onSuccess { events.send(PlanEvent.ShoppingListMade) }
+                .onFailure { events.send(PlanEvent.ShoppingListFailed) }
+        }
     }
 
     /** Clears a slot and offers undo. The slot editor asks for this through navigation. */

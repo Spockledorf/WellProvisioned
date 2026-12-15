@@ -18,6 +18,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.navigation.NavController
 import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavDestination.Companion.hierarchy
 import androidx.navigation.NavGraph.Companion.findStartDestination
@@ -64,15 +65,7 @@ public fun WellProvisionedAppShell(modifier: Modifier = Modifier) {
                         selected = currentDestination?.hierarchy?.any {
                             it.hasRoute(destination.routeClass)
                         } == true,
-                        onClick = {
-                            navController.navigate(destination.route) {
-                                popUpTo(navController.graph.findStartDestination().id) {
-                                    saveState = true
-                                }
-                                launchSingleTop = true
-                                restoreState = true
-                            }
-                        },
+                        onClick = { navController.navigateToTab(destination.route) },
                         // The label already names the item for TalkBack.
                         icon = { Icon(destination.icon, contentDescription = null) },
                         label = { Text(label) },
@@ -88,10 +81,19 @@ public fun WellProvisionedAppShell(modifier: Modifier = Modifier) {
                 .padding(innerPadding)
                 .consumeWindowInsets(innerPadding),
         ) {
-            planGraph(navController)
+            planGraph(navController, onOpenShop = { navController.navigateToTab(ShopRoute) })
             recipesGraph(navController)
             composable<ShopRoute> { ShopScreen() }
         }
+    }
+}
+
+/** Switches tabs the way the bottom bar does: one copy of each tab, each keeping its state. */
+private fun NavController.navigateToTab(route: Any) {
+    navigate(route) {
+        popUpTo(graph.findStartDestination().id) { saveState = true }
+        launchSingleTop = true
+        restoreState = true
     }
 }
 

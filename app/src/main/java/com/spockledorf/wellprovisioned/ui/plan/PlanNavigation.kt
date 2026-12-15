@@ -15,7 +15,7 @@ import com.spockledorf.wellprovisioned.ui.navigation.SlotEditorRoute
 import java.time.LocalDate
 
 /** The Plan tab: week view and slot editor. */
-public fun NavGraphBuilder.planGraph(navController: NavController) {
+public fun NavGraphBuilder.planGraph(navController: NavController, onOpenShop: () -> Unit) {
     navigation<PlanGraph>(startDestination = PlanRoute) {
         composable<PlanRoute> { entry ->
             val viewModel: PlanViewModel = hiltViewModel()
@@ -31,6 +31,7 @@ public fun NavGraphBuilder.planGraph(navController: NavController) {
             }
             PlanScreen(
                 onEditSlot = { date, slot -> navController.navigate(SlotEditorRoute(date.toEpochDay(), slot.name)) },
+                onOpenShop = onOpenShop,
                 viewModel = viewModel,
             )
         }

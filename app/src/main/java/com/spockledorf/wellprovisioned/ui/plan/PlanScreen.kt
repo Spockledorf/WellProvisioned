@@ -83,6 +83,7 @@ public object PlanTags {
 @Composable
 public fun PlanScreen(
     onEditSlot: (LocalDate, MealSlot) -> Unit,
+    onOpenShop: () -> Unit,
     viewModel: PlanViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -111,6 +112,9 @@ public fun PlanScreen(
                     if (result == SnackbarResult.ActionPerformed) viewModel.undoClear()
                 }
                 PlanEvent.UndoFailed -> snackbarHostState.showSnackbar(resources.getString(R.string.plan_restore_failed))
+                PlanEvent.ShoppingListMade -> onOpenShop()
+                PlanEvent.ShoppingListFailed ->
+                    snackbarHostState.showSnackbar(resources.getString(R.string.shop_generate_failed))
             }
         }
     }
@@ -123,6 +127,7 @@ public fun PlanScreen(
             onNextWeek = viewModel::nextWeek,
             onThisWeek = viewModel::thisWeek,
             onCopyLastWeek = viewModel::copyLastWeek,
+            onMakeShoppingList = viewModel::makeShoppingList,
             onWeekStartChange = viewModel::setWeekStart,
             onVisibleSlotsChange = viewModel::setVisibleSlots,
             onEditSlot = onEditSlot,
@@ -135,6 +140,7 @@ public data class PlanActions(
     val onNextWeek: () -> Unit = {},
     val onThisWeek: () -> Unit = {},
     val onCopyLastWeek: () -> Unit = {},
+    val onMakeShoppingList: () -> Unit = {},
     val onWeekStartChange: (WeekStart) -> Unit = {},
     val onVisibleSlotsChange: (Set<MealSlot>) -> Unit = {},
     val onEditSlot: (LocalDate, MealSlot) -> Unit = { _, _ -> },
@@ -199,6 +205,7 @@ public fun PlanContent(
                         Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, stringResource(R.string.plan_next_week))
                     }
                     OverflowMenu(
+                        onMakeShoppingList = actions.onMakeShoppingList,
                         onCopyLastWeek = actions.onCopyLastWeek,
                         onWeekStart = { dialog = PlanDialog.WEEK_START },
                         onMeals = { dialog = PlanDialog.MEALS },
@@ -227,7 +234,12 @@ public fun PlanContent(
 private enum class PlanDialog { NONE, WEEK_START, MEALS }
 
 @Composable
-private fun OverflowMenu(onCopyLastWeek: () -> Unit, onWeekStart: () -> Unit, onMeals: () -> Unit) {
+private fun OverflowMenu(
+    onMakeShoppingList: () -> Unit,
+    onCopyLastWeek: () -> Unit,
+    onWeekStart: () -> Unit,
+    onMeals: () -> Unit,
+) {
     var open by remember { mutableStateOf(false) }
     Box {
         IconButton(onClick = { open = true }) {
@@ -235,6 +247,7 @@ private fun OverflowMenu(onCopyLastWeek: () -> Unit, onWeekStart: () -> Unit, on
         }
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
             listOf(
+                R.string.plan_make_shopping_list to onMakeShoppingList,
                 R.string.plan_copy_last_week to onCopyLastWeek,
                 R.string.plan_week_starts_on to onWeekStart,
                 R.string.plan_meals_shown to onMeals,
