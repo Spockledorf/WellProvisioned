@@ -1,3 +1,16 @@
 <resources>
     <string name="app_name">Well Provisioned</string>
+
+    <!-- Bottom navigation -->
+    <string name="nav_plan">Plan</string>
+    <string name="nav_recipes">Recipes</string>
+    <string name="nav_shop">Shop</string>
+
+    <!-- Empty states -->
+    <string name="plan_empty_title">No meals planned yet</string>
+    <string name="plan_empty_message">Your week will appear here. Add a recipe, a note or leftovers to any day.</string>
+    <string name="recipes_empty_title">No recipes yet</string>
+    <string name="recipes_empty_message">Your recipes will appear here, ready to plan into the week.</string>
+    <string name="shop_empty_title">Your shopping list is empty</string>
+    <string name="shop_empty_message">Plan some meals, then generate a list grouped by aisle.</string>
 </resources>
