@@ -1,0 +1,75 @@
+package com.spockledorf.wellprovisioned.data.prefs
+
+import androidx.datastore.preferences.core.PreferenceDataStoreFactory
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.core.stringSetPreferencesKey
+import com.spockledorf.wellprovisioned.domain.model.AppSettings
+import com.spockledorf.wellprovisioned.domain.model.MealSlot
+import com.spockledorf.wellprovisioned.domain.model.ThemeMode
+import com.spockledorf.wellprovisioned.domain.model.UnitPreference
+import java.io.File
+import java.time.DayOfWeek
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertEquals
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+
+class DataStoreSettingsRepositoryTest {
+
+    @get:Rule
+    val folder = TemporaryFolder()
+
+    private fun TestScope.dataStore(scope: CoroutineScope = backgroundScope) =
+        PreferenceDataStoreFactory.create(scope = scope) { File(folder.root, "settings.preferences_pb") }
+
+    @Test
+    fun defaults() = runTest {
+        val settings = DataStoreSettingsRepository(dataStore()).settings.first()
+        assertEquals(AppSettings(), settings)
+        assertEquals(setOf(MealSlot.BREAKFAST, MealSlot.LUNCH, MealSlot.DINNER), settings.visibleSlots)
+        assertEquals(DayOfWeek.MONDAY, settings.weekStartDay)
+    }
+
+    @Test
+    fun valuesRoundTrip() = runTest {
+        val repo = DataStoreSettingsRepository(dataStore())
+        repo.setWeekStartDay(DayOfWeek.SUNDAY)
+        repo.setVisibleSlots(setOf(MealSlot.LUNCH, MealSlot.DINNER))
+        repo.setUnitPreference(UnitPreference.METRIC)
+        repo.setThemeMode(ThemeMode.DARK)
+        repo.setHasSeededReferenceData(true)
+        assertEquals(
+            AppSettings(
+                weekStartDay = DayOfWeek.SUNDAY,
+                visibleSlots = setOf(MealSlot.LUNCH, MealSlot.DINNER),
+                unitPreference = UnitPreference.METRIC,
+                themeMode = ThemeMode.DARK,
+                hasSeededReferenceData = true,
+            ),
+            repo.settings.first(),
+        )
+    }
+
+    @Test
+    fun emptySlotSetResetsToDefault() = runTest {
+        val repo = DataStoreSettingsRepository(dataStore())
+        repo.setVisibleSlots(emptySet())
+        assertEquals(AppSettings.DEFAULT_VISIBLE_SLOTS, repo.settings.first().visibleSlots)
+    }
+
+    @Test
+    fun unknownStoredValuesFallBackToDefaults() = runTest {
+        val store = dataStore()
+        store.edit {
+            it[stringPreferencesKey("week_start_day")] = "FUNDAY"
+            it[stringSetPreferencesKey("visible_slots")] = setOf("ELEVENSES")
+            it[stringPreferencesKey("theme_mode")] = "NEON"
+        }
+        assertEquals(AppSettings(), DataStoreSettingsRepository(store).settings.first())
+    }
+}
