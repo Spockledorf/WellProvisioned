@@ -17,7 +17,7 @@ Kotlin, Jetpack Compose + Material 3, MVVM with `StateFlow`, Navigation Compose,
 - PowerShell: `.\gradlew.bat assembleDebug testDebugUnitTest lint`
 - Git Bash: `./gradlew assembleDebug testDebugUnitTest lint`
 - Instrumented tests need an emulator or device. Run `connectedDebugAndroidTest` only when asked; otherwise say they were not run.
-- Use Android Studio's JDK. Do not ask the user to install another. Gradle 9.9.4 runs on Studio's bundled Java 25 or on the Java 21 Studio downloaded (`C:\Users\Spock\.jdks\jbr-21.0.13.1`). Compilation uses a Java 21 toolchain, which Gradle finds there automatically.
+- Use Android Studio's JDK. Do not ask the user to install another. Gradle 9.9.4 runs on Studio's bundled Java 25 or on the Java 21 Studio downloaded (`%USERPROFILE%\.jdks\jbr-21.0.13.1`). Compilation uses a Java 21 toolchain, which Gradle finds there automatically.
 - No Gradle daemon toolchain (`gradle-daemon-jvm.properties`): it would need a JDK-download plugin, and the build doesn't need it.
 
 ## Working agreement
@@ -43,8 +43,8 @@ Kotlin, Jetpack Compose + Material 3, MVVM with `StateFlow`, Navigation Compose,
 ## Do not
 - Add analytics, ads or third-party SDKs, or use the network for anything except two things the user decided: importing a recipe from a link the user tapped (M9: one HTTPS request per tap, size-limited), and gist sync once the user has set it up (M10: HTTPS to `api.github.com` and the gist's raw URL only, encrypted content, token kept in the Android Keystore and never in backups or logs). No other host, no other network use. Everything else must work with no service or internet, and with sync off.
 - Commit secrets, keystores, `local.properties`, or real `google-services.json`.
-- Edit files in `reference/` (the original spreadsheet is read-only reference).
-- Incur any charge on the user's GitHub account (free plan, private repo). Use only standard `ubuntu-latest` runners within the free Actions allowance: no larger runners, macOS or Windows runners, extra matrix jobs, scheduled workflows, or always-on artifact uploads. Never suggest adding a payment method or raising a budget.
+- Commit the original spreadsheet or anything personal. The repository is public. The spreadsheet is kept outside it (`reference/` is git-ignored) and is read-only reference.
+- Incur any charge on the user's GitHub account (free plan, public repo). Use only standard `ubuntu-latest` runners within the free Actions allowance: no larger runners, macOS or Windows runners, extra matrix jobs, scheduled workflows, or always-on artifact uploads. Never suggest adding a payment method or raising a budget.
 - Rename the package or applicationId without asking.
 - Use the spreadsheet's tab-name lookups, text-joined amounts, or fixed row caps as a design. They are the problems being fixed.
 

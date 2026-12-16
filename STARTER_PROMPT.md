@@ -5,11 +5,11 @@
 1. **Create the Android project in Android Studio**
    - New Project, then **Empty Activity** (the Jetpack Compose one).
    - Name: `Well Provisioned`. Package name: `com.spockledorf.wellprovisioned`. Language: Kotlin. Minimum SDK: API 26. Build configuration language: Kotlin DSL.
-   - Save location: `C:\Users\Spock\Projects\WellProvisioned`.
-   - If Studio complains that the folder is not empty, create the project in `C:\Users\Spock\Projects\WellProvisioned_tmp`, then move everything from it into `WellProvisioned`. Where both have a `.gitignore`, keep ours and append any extra lines from Studio's copy. Then delete the `_tmp` folder.
+   - Save location: `%USERPROFILE%\Projects\WellProvisioned`.
+   - If Studio complains that the folder is not empty, create the project in `...\Projects\WellProvisioned_tmp`, then move everything from it into `WellProvisioned`. Where both have a `.gitignore`, keep ours and append any extra lines from Studio's copy. Then delete the `_tmp` folder.
 2. Let Gradle **sync finish**, then run the empty app once on an emulator or your phone to prove the toolchain works.
 3. Make sure Claude Code is installed. If you want Claude Code to help create the GitHub repository later, install the GitHub CLI and run `gh auth login`.
-4. Open a terminal in `C:\Users\Spock\Projects\WellProvisioned`, run `claude`, and paste the prompt below. Starting in plan mode is a good idea for the first message.
+4. Open a terminal in `%USERPROFILE%\Projects\WellProvisioned`, run `claude`, and paste the prompt below. Starting in plan mode is a good idea for the first message.
 
 Do not start Claude Code before step 1 is done: it will not scaffold the Gradle project for you, by design (Android Studio's generated wrapper and version catalog are the reliable starting point).
 
@@ -20,7 +20,7 @@ Do not start Claude Code before step 1 is done: it will not scaffold the Gradle 
 ```text
 We're starting Well Provisioned, an offline-first Android meal planner and grocery-list app that replaces a spreadsheet.
 
-Read CLAUDE.md first, then docs/PLAN.md, docs/ARCHITECTURE.md, docs/DATA_MODEL.md and docs/SHOPPING_LIST_SPEC.md in full. Skim docs/SPREADSHEET_ANALYSIS.md and the files in seed/. Do not edit anything in reference/.
+Read CLAUDE.md first, then docs/PLAN.md, docs/ARCHITECTURE.md, docs/DATA_MODEL.md and docs/SHOPPING_LIST_SPEC.md in full. Skim docs/SPREADSHEET_ANALYSIS.md and the files in seed/. Do not edit anything in reference/ (the original spreadsheet; kept out of git).
 
 Step 1: Check in with me before coding.
 - Confirm the Android project exists (settings.gradle.kts, app/, gradlew.bat, gradle/libs.versions.toml). If it doesn't, stop and tell me what's missing.

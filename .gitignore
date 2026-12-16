@@ -29,3 +29,6 @@ desktop.ini
 # Logs and temp
 *.log
 *.hprof
+
+# The original spreadsheet stays out of git (personal data, Microsoft template)
+reference/

@@ -1,6 +1,6 @@
 name: CI
 
-# Private repo on GitHub Free: runs use the free monthly Actions allowance. Keep runs few and
+# Public repo on GitHub Free: standard runners are free here, but keep runs few and
 # short: push builds only main (pull requests cover other branches), docs-only changes skip CI.
 on:
   push:

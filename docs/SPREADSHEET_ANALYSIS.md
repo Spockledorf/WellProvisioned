@@ -1,6 +1,6 @@
 # Spreadsheet Analysis
 
-Source: `reference/Weekly_Meal_Planner_and_Grocery_List_8-15-26.xlsx` (a Microsoft recipe-tracker template that has been personalized). This is what it contains, how it works, and where it falls short, so the app can keep what works and fix what does not.
+Source: `Weekly_Meal_Planner_and_Grocery_List_8-15-26.xlsx`, a Microsoft recipe-tracker template that has been personalized. It is not in this repository: it is the owner's file and the template is Microsoft's. The sample week and recipes in `seed/` were taken from it. This is what it contains, how it works, and where it falls short, so the app can keep what works and fix what does not.
 
 ## Sheets
 

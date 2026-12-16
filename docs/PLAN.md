@@ -92,7 +92,7 @@ Work in order. Each milestone ends with a green build, passing tests, and a shor
 - [x] Android Studio Compose project exists (package `com.spockledorf.wellprovisioned`, min SDK 26)
 - [x] Gradle version catalog, Kotlin, Compose, Material 3, Hilt, Room, Navigation Compose, kotlinx-serialization, DataStore (AGP 9.5.3, Gradle 9.9.4, Kotlin 2.4.21: Hilt 2.61 cannot read Kotlin 2.5 metadata yet)
 - [x] App theme, bottom-nav shell with three empty destinations
-- [x] `.gitignore`, git repository, GitHub repository (`Spockledorf/WellProvisioned`, private; `origin`, branch `main`)
+- [x] `.gitignore`, git repository, GitHub repository (`Spockledorf/WellProvisioned`; `origin`, branch `main`)
 - [x] GitHub Actions: assemble, unit tests, lint on every push (`.github/workflows/ci.yml`; first green run on 2026-12-15)
 - **Done when:** `./gradlew assembleDebug testDebugUnitTest lint` passes and the app launches to the three-tab shell.
 
@@ -221,10 +221,10 @@ Pick from section 3 and add a milestone section here before starting.
 - Docs and checkboxes updated
 
 ## 7. Open questions (ask the user, do not guess)
-1. **GitHub:** **Decided:** `Spockledorf/WellProvisioned`, private. Push only with the user's go-ahead.
+1. **GitHub:** **Decided:** `Spockledorf/WellProvisioned`, public since 2026-12-16 (private before). Push only with the user's go-ahead.
 2. **Package name:** **Decided:** `com.spockledorf.wellprovisioned` (namespace and applicationId).
 3. **Sync / sharing backend:** **Decided (2026-12-16):** one encrypted secret gist on the user's GitHub account (M10), shared with an iPhone web app (M11).
 4. **Units:** **Decided:** US customary by default, with a Settings toggle to metric (M9).
 5. **Slots:** **Decided:** show Breakfast, Lunch and Dinner by default. Breakfast is optional: it can be left empty and hidden in Settings. Snack exists in the model but is off by default.
 6. **Distribution:** personal sideload only, or Google Play eventually? (Affects signing, privacy policy and store listing work.)
-7. **Where the web app lives (M11):** GitHub Pages on the free plan serves only public repositories. Make this repository public (one repo, the shared module used directly), or put the web app in a second public repository (keeps this one private, but the shared code must be copied or published to it)? Before making this repository public: its 65 commits carry the author email on every commit, and `reference/` holds the original spreadsheet. Decide before M11; M10 does not depend on it.
+7. **Where the web app lives (M11):** **Decided (2026-12-16):** this repository, made public, served by GitHub Pages (free for public repositories). Before it went public, the original spreadsheet was moved out of the repository and its history, and commits were re-authored with the GitHub no-reply email.
