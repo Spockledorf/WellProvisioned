@@ -13,11 +13,13 @@ internal class FakeGistApi @Inject constructor() : GistApi {
 
     /** Runs once, just before the next update arrives: another device uploading at the same moment. */
     var beforeNextUpdate: (() -> Unit)? = null
+    var creates = 0
 
     val latest: String get() = versions.last()
 
     override suspend fun create(token: String, content: String): GistFile {
         check(token)
+        creates++
         versions.clear()
         versions += content
         return file(versions.lastIndex)

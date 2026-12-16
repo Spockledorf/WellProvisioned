@@ -67,6 +67,8 @@ public class SyncManager @Inject internal constructor(
 
     /** Creates a new secret gist holding this device's data. Null on success. */
     public suspend fun createGist(token: String, passphrase: String): SyncProblem? = attempt {
+        // Already set up (a second tap waited its turn): one gist is enough.
+        if (store.isSetUp) return@attempt
         val local = backup.snapshot()
         val content = crypto.encrypt(backup.encode(local), passphrase, crypto.newSalt())
         val gist = api.create(token.trim(), content)

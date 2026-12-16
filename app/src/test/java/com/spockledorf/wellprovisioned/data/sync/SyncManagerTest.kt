@@ -13,6 +13,7 @@ import dagger.hilt.android.testing.HiltAndroidTest
 import dagger.hilt.android.testing.HiltTestApplication
 import java.time.LocalDate
 import javax.inject.Inject
+import kotlinx.coroutines.async
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -84,6 +85,16 @@ class SyncManagerTest {
         assertEquals(FakeGistApi.GIST_ID, status.gistId)
         assertNotNull(status.lastSyncedAt)
         assertNull(status.problem)
+    }
+
+    @Test
+    fun startingTwiceAtOnceMakesOneGist() = runBlocking {
+        val first = async { sync.createGist(token, passphrase) }
+        val second = async { sync.createGist(token, passphrase) }
+        assertNull(first.await())
+        assertNull(second.await())
+        assertEquals(1, gist.creates)
+        assertEquals(FakeGistApi.GIST_ID, sync.status.value.gistId)
     }
 
     @Test

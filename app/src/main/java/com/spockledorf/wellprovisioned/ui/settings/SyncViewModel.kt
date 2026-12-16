@@ -59,6 +59,8 @@ public class SyncViewModel @Inject constructor(private val sync: SyncManager) : 
     public fun setConfirm(confirm: String): Unit = edit { it.copy(confirm = confirm) }
 
     /** Checks the form, then creates or joins. On success the form (and its secrets) is cleared. */
+    private var submitting = false
+
     public fun submit() {
         val current = form.value
         val problem = when {
@@ -68,18 +70,24 @@ public class SyncViewModel @Inject constructor(private val sync: SyncManager) : 
             current.mode == SyncMode.CREATE && current.confirm != current.passphrase -> SyncFormProblem.PASSPHRASES_DIFFER
             else -> null
         }
-        if (problem != null || sync.status.value.isSyncing) {
+        // "Syncing" reaches the screen a moment after the tap, so a quick second tap is caught here.
+        if (problem != null || submitting || sync.status.value.isSyncing) {
             form.update { it.copy(problem = problem) }
             return
         }
+        submitting = true
         setupProblem.value = null
         viewModelScope.launch {
-            val result = when (current.mode) {
-                SyncMode.CREATE -> sync.createGist(current.token, current.passphrase)
-                SyncMode.JOIN -> sync.connect(current.token, current.gist, current.passphrase)
+            try {
+                val result = when (current.mode) {
+                    SyncMode.CREATE -> sync.createGist(current.token, current.passphrase)
+                    SyncMode.JOIN -> sync.connect(current.token, current.gist, current.passphrase)
+                }
+                setupProblem.value = result
+                if (result == null) form.value = SyncForm()
+            } finally {
+                submitting = false
             }
-            setupProblem.value = result
-            if (result == null) form.value = SyncForm()
         }
     }
 
