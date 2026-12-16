@@ -57,7 +57,7 @@ A row deleted on one device but still used by a row on the other comes back, fro
 
 ## 7. First sync
 
-The base is empty, so everything on both sides counts as "added" and the two data sets are combined, duplicates resolved as in section 5 (example 24). Connecting a second phone that already has its own recipes keeps both sets.
+The base is empty, so everything on both sides counts as "added" and the two data sets are combined, duplicates resolved as in section 5 (example 24). Connecting a second phone that already has its own recipes keeps both sets. Settings that sync (week start, meals shown, sales tax) are taken from the gist on a phone's first sync, since joining means joining the shared setup.
 
 ## 8. One sync, step by step
 
