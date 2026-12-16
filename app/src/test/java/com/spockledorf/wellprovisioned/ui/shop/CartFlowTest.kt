@@ -137,6 +137,8 @@ class CartFlowTest {
         // By weight: the amount starts from the list (1.6 lb).
         scrollTo(ShopTags.price("apple"))
         compose.onNodeWithTag(ShopTags.price("apple")).performClick()
+        // Like field(): the dialog appears only after the last-price lookup, so wait for it.
+        waitFor(hasText(text(R.string.cart_mode_per_unit)))
         compose.onNodeWithText(text(R.string.cart_mode_per_unit)).performClick()
         field(text(R.string.cart_unit_price)).performTextReplacement("3.49")
         field(text(R.string.cart_amount_bought)).assertExists()
