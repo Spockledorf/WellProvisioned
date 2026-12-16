@@ -3,6 +3,7 @@ package com.spockledorf.wellprovisioned.ui.plan
 import androidx.annotation.StringRes
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.AndroidComposeTestRule
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
@@ -84,6 +85,7 @@ class PlannedServingsFlowTest {
 
     @Test
     fun cookingForEightDoublesTheList() {
+        waitFor(hasTestTag(PlanTags.cell(today, MealSlot.BREAKFAST)))
         compose.onNodeWithTag(PlanTags.cell(today, MealSlot.BREAKFAST)).performScrollTo().performClick()
         waitFor(hasText(text(R.string.slot_servings, 4)))
         repeat(4) { compose.onNodeWithContentDescription(text(R.string.cook_more)).performClick() }

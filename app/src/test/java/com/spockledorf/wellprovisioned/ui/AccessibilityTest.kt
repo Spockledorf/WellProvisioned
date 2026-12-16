@@ -119,6 +119,7 @@ class AccessibilityTest {
         waitFor(hasText(text(R.string.nav_plan)) and isSelectable())
         check("Plan")
 
+        waitFor(hasTestTag(PlanTags.cell(today, MealSlot.DINNER)))
         compose.onNodeWithTag(PlanTags.cell(today, MealSlot.DINNER)).performClick()
         waitFor(hasText(text(R.string.slot_type_note)))
         check("Slot editor")
