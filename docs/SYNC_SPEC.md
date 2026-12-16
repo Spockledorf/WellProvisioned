@@ -70,7 +70,7 @@ The base is empty, so everything on both sides counts as "added" and the two dat
 
 Anything else that goes wrong (a full disk, a database error) stops the sync the same way and shows "Sync didn't finish"; the next sync starts over from step 1. A background sync never crashes the app, and with no connection it says nothing.
 
-Nothing is uploaded when nothing changed, so opening the app does not add gist revisions.
+Nothing is uploaded when nothing changed, so opening the app does not add gist revisions. GitHub keeps every revision, but its answer lists only the newest 30 (checked on a public gist with five years of revisions), so a download stays small however long the history grows. A version downloaded seconds before an upload is always among them.
 
 ## 9. The file in the gist
 

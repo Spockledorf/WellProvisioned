@@ -147,6 +147,7 @@ public class SyncManager @Inject internal constructor(
                 if (uploaded.version == remoteGist.version) throw GistException(SyncProblem.FAILED)
                 // Versions newer than the one we downloaded, other than ours, came from another device
                 // uploading at the same moment: merge the newest of them in, against what we downloaded.
+                // (GitHub lists the newest 30 versions; ours and the one downloaded seconds ago are among them.)
                 val downloadedAt = uploaded.history.indexOf(remoteGist.version)
                 if (downloadedAt > 1) {
                     base = remote
