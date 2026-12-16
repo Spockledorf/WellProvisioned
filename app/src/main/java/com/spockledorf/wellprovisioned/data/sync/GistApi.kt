@@ -108,16 +108,8 @@ internal class HttpsGistApi @Inject constructor() : GistApi {
                     connection.outputStream.use { it.write(body.toByteArray(Charsets.UTF_8)) }
                 }
                 val code = connection.responseCode
-                when {
-                    code in 200..299 -> connection.inputStream.use(::readCapped)
-                    // A 403 with no requests left is GitHub's rate limit, not a refused token.
-                    code == HttpURLConnection.HTTP_FORBIDDEN && connection.getHeaderField("x-ratelimit-remaining") == "0" ->
-                        throw GistException(SyncProblem.FAILED)
-                    code == HttpURLConnection.HTTP_UNAUTHORIZED || code == HttpURLConnection.HTTP_FORBIDDEN ->
-                        throw GistException(SyncProblem.TOKEN_REFUSED)
-                    code == HttpURLConnection.HTTP_NOT_FOUND -> throw GistException(SyncProblem.GIST_NOT_FOUND)
-                    else -> throw GistException(SyncProblem.FAILED)
-                }
+                if (code in 200..299) connection.inputStream.use(::readCapped)
+                else throw GistException(GistJson.problemFor(code, connection::getHeaderField))
             } catch (e: GistException) {
                 throw e
             } catch (_: IOException) {
@@ -158,6 +150,25 @@ internal object GistJson {
     class Parsed(val file: GistFile, val truncatedRawUrl: String?)
 
     private val json = Json { ignoreUnknownKeys = true }
+
+    /** What an unsuccessful answer means; [header] reads the answer's headers. */
+    fun problemFor(code: Int, header: (String) -> String?): SyncProblem {
+        // GitHub's rate limits (403 with no requests left or a wait, or 429): not the token's fault.
+        val limited = code == TOO_MANY_REQUESTS ||
+            (code == HttpURLConnection.HTTP_FORBIDDEN && (header("x-ratelimit-remaining") == "0" || header("retry-after") != null))
+        // A classic token lists its scopes; without "gist", GitHub answers gist writes with 404.
+        val scopes = header("x-oauth-scopes")
+        val lacksGistScope = scopes != null && scopes.split(',').none { it.trim() == "gist" }
+        return when {
+            limited -> SyncProblem.FAILED
+            code == HttpURLConnection.HTTP_UNAUTHORIZED || code == HttpURLConnection.HTTP_FORBIDDEN -> SyncProblem.TOKEN_REFUSED
+            code == HttpURLConnection.HTTP_NOT_FOUND && lacksGistScope -> SyncProblem.TOKEN_REFUSED
+            code == HttpURLConnection.HTTP_NOT_FOUND -> SyncProblem.GIST_NOT_FOUND
+            else -> SyncProblem.FAILED
+        }
+    }
+
+    private const val TOO_MANY_REQUESTS = 429
 
     fun parse(answer: String): Parsed {
         try {

@@ -69,4 +69,33 @@ class GistJsonTest {
         assertNull(GistIds.parse("https://example.com/../etc"))
         assertNull(GistIds.parse(""))
     }
+
+    private fun answer(code: Int, vararg headers: Pair<String, String>): SyncProblem {
+        val map = headers.toMap()
+        return GistJson.problemFor(code) { map[it] }
+    }
+
+    @Test
+    fun anUnsuccessfulAnswerSaysWhatWentWrong() {
+        assertEquals(SyncProblem.TOKEN_REFUSED, answer(401))
+        assertEquals(SyncProblem.TOKEN_REFUSED, answer(403))
+        assertEquals(SyncProblem.GIST_NOT_FOUND, answer(404))
+        assertEquals(SyncProblem.FAILED, answer(500))
+        assertEquals(SyncProblem.FAILED, answer(422))
+    }
+
+    @Test
+    fun aClassicTokenWithoutTheGistScopeIsARefusedTokenNotAMissingGist() {
+        assertEquals(SyncProblem.TOKEN_REFUSED, answer(404, "x-oauth-scopes" to "repo, user"))
+        assertEquals(SyncProblem.TOKEN_REFUSED, answer(404, "x-oauth-scopes" to ""))
+        assertEquals(SyncProblem.GIST_NOT_FOUND, answer(404, "x-oauth-scopes" to "gist"))
+        assertEquals(SyncProblem.GIST_NOT_FOUND, answer(404, "x-oauth-scopes" to "repo, gist"))
+    }
+
+    @Test
+    fun githubsRateLimitsAreNotARefusedToken() {
+        assertEquals(SyncProblem.FAILED, answer(403, "x-ratelimit-remaining" to "0"))
+        assertEquals(SyncProblem.FAILED, answer(403, "retry-after" to "60"))
+        assertEquals(SyncProblem.FAILED, answer(429))
+    }
 }
