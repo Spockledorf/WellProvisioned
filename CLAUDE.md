@@ -1,6 +1,6 @@
 # CLAUDE.md: Well Provisioned
 
-Android meal-planning and grocery-list app. Replaces a spreadsheet: recipes, then a weekly plan, then an auto-built shopping list. Offline-first, single user, no accounts for the MVP. Tagline: *Plan the week. Stock the galley.*
+Android meal-planning and grocery-list app. Replaces a spreadsheet: recipes, then a weekly plan, then an auto-built shopping list. Offline-first, no accounts; optional sync through the user's own GitHub gist (M10) with an iPhone web app (M11; no Mac, so no native iOS). Tagline: *Plan the week. Stock the galley.*
 
 ## Read these first (in order)
 1. `docs/PLAN.md`: goals, scope, screens, milestones, open questions
@@ -27,7 +27,7 @@ Kotlin, Jetpack Compose + Material 3, MVVM with `StateFlow`, Navigation Compose,
 - **Small commits** with clear messages (`feat:`, `fix:`, `test:`, `docs:`, `chore:`). Commit after each working step. Never commit a broken build.
 - **Verify before claiming done:** run build, unit tests and lint, and report the actual results. If something was not run, say so.
 - **No new dependency** without a one-line justification in the commit message. Prefer the platform and the libraries already listed.
-- **Ask, do not guess,** on the open questions in `docs/PLAN.md` section 7 (sync backend, distribution; GitHub, package name, slots and units are decided there).
+- **Ask, do not guess,** on the open questions in `docs/PLAN.md` section 7 (distribution, and where the web app is hosted; GitHub, package name, slots, units and the sync backend are decided there).
 - **Do not create the GitHub repository, push, or add a remote** without the user's explicit go-ahead.
 - Keep `docs/` accurate: update it when a decision changes.
 
@@ -41,7 +41,7 @@ Kotlin, Jetpack Compose + Material 3, MVVM with `StateFlow`, Navigation Compose,
 - Accessibility: content descriptions, 48dp touch targets, support font scaling, check contrast.
 
 ## Do not
-- Add analytics, ads or third-party SDKs, or use the network for anything except importing a recipe from a link the user tapped (M9; decided by the user). The `INTERNET` permission exists only for that: one HTTPS request per tap, size-limited, no other network use. Everything else must work with no service or internet.
+- Add analytics, ads or third-party SDKs, or use the network for anything except two things the user decided: importing a recipe from a link the user tapped (M9: one HTTPS request per tap, size-limited), and gist sync once the user has set it up (M10: HTTPS to `api.github.com` and the gist's raw URL only, encrypted content, token kept in the Android Keystore and never in backups or logs). No other host, no other network use. Everything else must work with no service or internet, and with sync off.
 - Commit secrets, keystores, `local.properties`, or real `google-services.json`.
 - Edit files in `reference/` (the original spreadsheet is read-only reference).
 - Incur any charge on the user's GitHub account (free plan, private repo). Use only standard `ubuntu-latest` runners within the free Actions allowance: no larger runners, macOS or Windows runners, extra matrix jobs, scheduled workflows, or always-on artifact uploads. Never suggest adding a payment method or raising a budget.

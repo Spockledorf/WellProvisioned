@@ -11,7 +11,7 @@ Status: planning. Check boxes in this file as work lands (see "Working agreement
 
 1. Do everything the spreadsheet did, with no fragile formulas or tab-name matching.
 2. Be fast and pleasant to use **in the store**: one hand, offline, big tap targets, grouped by aisle.
-3. Work fully offline on one phone. No account needed for the MVP. Every feature works with no service or internet; only "Import from link" (M9) uses the network, and only when tapped.
+3. Work fully offline on one phone. No account needed. Every feature works with no service or internet; the network is used only for "Import from link" (M9), when tapped, and for optional gist sync (M10), when the user has set it up.
 4. Be a clean, well-tested codebase that is easy to extend (sync, sharing, import) later.
 
 ## 2. From spreadsheet to app
@@ -23,7 +23,7 @@ Status: planning. Check boxes in this file as work lands (see "Working agreement
 | Meal Planner: 7 days, a recipe for dinner, free-text lunch | **Plan screen**: week view with Breakfast, Lunch and Dinner slots (Breakfast can be hidden in Settings) | A slot holds a recipe, a note, leftovers, or eating out. |
 | Shopping List built from the week's recipes, "Need to Buy?" flag | **Shop screen**: generated list, grouped by aisle, check-off | Real quantity math, not text concatenation. |
 | Recipe categories and Measurement types lists | **Settings > Manage lists** | Editable categories, units and aisles. |
-| Share list (names and emails) | **Share list as text** (MVP), household sync (later) | |
+| Share list (names and emails) | **Share list as text** (MVP), gist sync with an iPhone web app (M10, M11) | |
 
 Full analysis of the workbook, including its limits and quirks, is in `docs/SPREADSHEET_ANALYSIS.md`.
 
@@ -53,13 +53,12 @@ Done:
 - Pantry staples ("always have") left off the list automatically (M7)
 
 ### Later (ideas)
-- Household sync and shared list (needs a backend decision, see Open Questions)
 - Home-screen widget for today's meals and the shopping list
 - Recipe photo, photo or OCR import, barcode scan for pantry
 - Nutrition totals per day, Wear OS glance
 
 ### Non-goals for now
-- User accounts, ads, or cloud storage
+- User accounts, ads, or a hosted backend (sync uses the user's own gist, M10)
 - AI-generated recipes or plans
 - Grocery delivery or price comparison integrations
 - Tablet or foldable-specific layouts (should not break, but not designed for)
@@ -178,7 +177,38 @@ A running total while shopping.
 - [x] Import from a link: one HTTPS request when tapped, read the page's schema.org Recipe; works by sharing a link to the app too. With no connection it says so and suggests pasting the text. The only network use in the app.
 - **Done when:** a recipe planned for 8 instead of 4 doubles its list amounts; metric shows the list and recipe in g and ml; cook mode walks a recipe and ends in "Cooked it"; pasted recipe text and a saved recipe page (a test fixture, no network) both become a reviewable recipe; with the network unavailable the link import fails gracefully and nothing else is affected.
 
-### M10+: Later
+### M10: Sync through a GitHub gist (Android)
+Decided by the user (2026-12-16): sync goes through one secret gist on the user's own GitHub account, so an iPhone web app (M11) can share the same data. Sync is optional; with it off, or with no connection, the app works exactly as before.
+
+How it works:
+- **One file in one gist.** `well-provisioned-sync.json` holds the whole data set in the backup format (DATA_MODEL.md), encrypted. Setup either creates a new secret gist or connects to an existing one by its ID.
+- **Encrypted with a passphrase.** A secret gist is only unlisted: anyone with its URL can read it. The file is AES-256-GCM encrypted with a key derived from the user's passphrase (PBKDF2-HMAC-SHA256, salt and iteration count stored in the file header). The platform's `javax.crypto` does this on Android and the Web Crypto API does it in the browser, so no new library. GitHub only ever sees ciphertext. A wrong passphrase gives a clear message, never a crash or a wipe.
+- **The token** is a GitHub token limited to gist access, which the user creates on github.com and pastes in. It can read and edit all of the user's gists, so it is encrypted with an Android Keystore key, never shown again, never written to backups or Android cloud backup, and removable with "Turn off sync".
+- **Merge, not overwrite.** Every synced row carries `updatedAt`; deletes leave a tombstone (id, table, `deletedAt`, kept 90 days). Sync = download, merge row by row (newer `updatedAt` wins; a tombstone newer than the row wins), upload, then check the gist's latest version is ours; if another device pushed in between, merge again. Ticking an item on one phone and adding a recipe on the other both survive.
+- **Settings:** week start, meals shown and sales tax sync; theme and units stay per device.
+- **When it runs:** on "Sync now", and when sync is on, at app start and when leaving the app (skipped silently with no connection). The Settings row shows the last successful sync or the last problem (no connection, token refused, wrong passphrase, gist missing).
+- **Network:** only `api.github.com` (and the gist's raw URL for files over 1 MB), HTTPS, platform HTTP client, timeouts and a size cap. No other host. The Gist API is free; nothing here uses GitHub Actions minutes.
+
+Steps:
+- [ ] Schema v4: `updatedAt` on every synced row that lacks it, a `Tombstone` table, and deletes that write tombstones; migration and migration test
+- [ ] Domain (pure Kotlin, test first): the merge rules, with a spec section in a new `docs/SYNC_SPEC.md` whose examples become tests
+- [ ] Encryption format (header, salt, iterations, nonce, ciphertext), with known-answer tests the web app (M11) will reuse
+- [ ] Gist client behind an interface (tests use a fake; no network in tests): create, read, update, version check
+- [ ] Settings > Sync: set up (create or connect), passphrase, Sync now, status, Turn off sync; token in Keystore; excluded from backups
+- [ ] Automatic sync at start and on leaving the app; failures never block the UI
+- **Done when:** two installs (phone and emulator) set up with the same gist converge after edits on both sides, including a delete on one and an edit on the other; a wrong passphrase or revoked token fails gracefully with nothing lost; the gist's content is unreadable without the passphrase; with no connection everything else works.
+
+### M11: iPhone web app
+There is no Mac, so no native iOS app (it would need Xcode). Instead: an offline web app the user opens once in Safari and adds to the home screen, syncing through the M10 gist.
+
+- **Shared logic:** `domain/` moves into a Kotlin Multiplatform `shared` module used by both apps, so quantities, units, rounding and list building stay identical. Android behaviour must not change (its tests stay green).
+- **UI technology:** chosen at the start of M11 with a short spike on a real iPhone. Candidates: Compose Multiplatform for web (Wasm), or Kotlin/JS with plain HTML. Judged on text input, VoiceOver, download size and offline start in Safari.
+- **Offline:** a service worker caches the app; data lives in IndexedDB. The token is stored there too; the browser cannot protect it as well as the Keystore, which Settings says.
+- **Scope:** recipes (view, add, edit), the plan, the shopping list with check-off, pantry, cook mode (screen kept on with the Wake Lock API), import from pasted text. Not in the web app: import from a link (browsers block reading other sites' pages), home-screen widget, sharing into the app, local backup files (sync is the copy).
+- **Hosting:** GitHub Pages, deployed by a workflow on standard `ubuntu-latest` only. Pages on the free plan needs a public repository; see open question 7.
+- **Done when:** on the user's iPhone the app installs from Safari to the home screen, opens in airplane mode, and a recipe, plan entry and list tick made there appear on the Android phone after sync, and the reverse.
+
+### M12+: Later
 Pick from section 3 and add a milestone section here before starting.
 
 ## 6. Definition of done (every task)
@@ -191,7 +221,8 @@ Pick from section 3 and add a milestone section here before starting.
 ## 7. Open questions (ask the user, do not guess)
 1. **GitHub:** **Decided:** `Spockledorf/WellProvisioned`, private. Push only with the user's go-ahead.
 2. **Package name:** **Decided:** `com.spockledorf.wellprovisioned` (namespace and applicationId).
-3. **Sync / sharing backend** (later): Firebase, Supabase, or a Google Drive file? Decide before starting any sync work.
+3. **Sync / sharing backend:** **Decided (2026-12-16):** one encrypted secret gist on the user's GitHub account (M10), shared with an iPhone web app (M11).
 4. **Units:** **Decided:** US customary by default, with a Settings toggle to metric (M9).
 5. **Slots:** **Decided:** show Breakfast, Lunch and Dinner by default. Breakfast is optional: it can be left empty and hidden in Settings. Snack exists in the model but is off by default.
 6. **Distribution:** personal sideload only, or Google Play eventually? (Affects signing, privacy policy and store listing work.)
+7. **Where the web app lives (M11):** GitHub Pages on the free plan serves only public repositories. Make this repository public (one repo, the shared module used directly), or put the web app in a second public repository (keeps this one private, but the shared code must be copied or published to it)? Before making this repository public: its 65 commits carry the author email on every commit, and `reference/` holds the original spreadsheet. Decide before M11; M10 does not depend on it.

@@ -113,6 +113,13 @@ LastPrice     (key, priceCents?, unitPriceCents?, priceAmount?, priceUnitId?, up
 - `RecipeIngredient(recipeId)`, `MealPlanEntry(date)`, `ShoppingItem(listId)` indexes.
 - Foreign keys with `ON DELETE CASCADE` for `RecipeIngredient` and `RecipeTag`; `SET NULL` for optional links.
 
+## Sync (planned, schema version 4, M10)
+
+Gist sync reuses the backup format as its payload, encrypted. It needs two schema changes, each with a migration and a migration test:
+- `updatedAt` on every synced row that lacks it today (reference data: categories, aisles, units, tags; and child rows that are edited in place).
+- `Tombstone (id, tableName, deletedAt)`: written in the same transaction as every delete of a synced row, kept 90 days, and carried in the sync payload so a delete on one device removes the row on the other.
+Rows are merged one by one: newer `updatedAt` wins; a tombstone newer than the row deletes it. The exact rules and examples go in `docs/SYNC_SPEC.md` before any code.
+
 ## Backup format
 
 A single JSON file with `schemaVersion`, and arrays for every table above (settings included). Import is **replace-all after confirmation**, wrapped in one transaction. Include a round-trip test: export, wipe, import, compare.
