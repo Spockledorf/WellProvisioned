@@ -1,6 +1,6 @@
 # Data Model
 
-Room entities, shown in plain notation. All primary keys are `String` UUIDs. `createdAt` / `updatedAt` are epoch milliseconds (`Long`) and are on every top-level entity to support future sync.
+Room entities, shown in plain notation. All primary keys are `String` UUIDs. `createdAt` / `updatedAt` are epoch milliseconds (`Long`) and are on every top-level entity; sync (M10) uses `updatedAt` when both devices edited the same row.
 
 ## Reference data
 
@@ -113,12 +113,11 @@ LastPrice     (key, priceCents?, unitPriceCents?, priceAmount?, priceUnitId?, up
 - `RecipeIngredient(recipeId)`, `MealPlanEntry(date)`, `ShoppingItem(listId)` indexes.
 - Foreign keys with `ON DELETE CASCADE` for `RecipeIngredient` and `RecipeTag`; `SET NULL` for optional links.
 
-## Sync (planned, schema version 4, M10)
+## Sync (M10): no schema change
 
-Gist sync reuses the backup format as its payload, encrypted. It needs two schema changes, each with a migration and a migration test:
-- `updatedAt` on every synced row that lacks it today (reference data: categories, aisles, units, tags; and child rows that are edited in place).
-- `Tombstone (id, tableName, deletedAt)`: written in the same transaction as every delete of a synced row, kept 90 days, and carried in the sync payload so a delete on one device removes the row on the other.
-Rows are merged one by one: newer `updatedAt` wins; a tombstone newer than the row deletes it. The exact rules and examples go in `docs/SYNC_SPEC.md` before any code.
+Gist sync reuses the backup format (below) as its payload, encrypted, so it adds no tables or columns; the schema stays at version 3. Deletes need no tombstones: each device keeps a private copy of what it last synced, the **base**, as a backup-format file in no-backup storage (`noBackupFilesDir/sync_base.json`, never in Android backups or device transfer). A row in the base but missing on one side was deleted there. Rows merge three ways (base, this device, the gist) as `docs/SYNC_SPEC.md` describes; `updatedAt` decides only when both sides edited the same row (a tie or a missing timestamp keeps this device's version). Week start, meals shown and sales tax sync; theme and units stay per device.
+
+The token, passphrase and gist ID are kept in the `sync` shared preferences (token and passphrase sealed with an Android Keystore key), which backups and device transfer leave out. "Turn off sync" deletes them and the base; the app's data stays.
 
 ## Backup format
 

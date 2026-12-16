@@ -57,7 +57,7 @@ A row deleted on one device but still used by a row on the other comes back, fro
 
 ## 7. First sync
 
-The base is empty, so everything on both sides counts as "added" and the two data sets are combined, duplicates resolved as in section 5 (example 24). Connecting a second phone that already has its own recipes keeps both sets. Settings that sync (week start, meals shown, sales tax) are taken from the gist on a phone's first sync, since joining means joining the shared setup.
+The base is empty, so everything on both sides counts as "added" and the two data sets are combined, duplicates resolved as in section 5 (example 24). Connecting a second phone that already has its own recipes keeps both sets. Turning sync off forgets the base, so setting it up again later is a first sync too: nothing on either side is lost. Settings that sync (week start, meals shown, sales tax) are taken from the gist on a phone's first sync, since joining means joining the shared setup.
 
 ## 8. One sync, step by step
 
@@ -66,6 +66,8 @@ The base is empty, so everything on both sides counts as "added" and the two dat
 3. If the result differs from local: replace local data with it in one transaction, but only if local data has not changed since step 2; if it has, start again from step 2 (at most three times).
 4. If the result differs from the gist's file: encrypt and upload it. If another device uploaded in between (the gist's previous version is not the one downloaded), merge that version in and upload again.
 5. Save the result as the new base.
+
+Anything else that goes wrong (a full disk, a database error) stops the sync the same way and shows "Sync didn't finish"; the next sync starts over from step 1. A background sync never crashes the app, and with no connection it says nothing.
 
 Nothing is uploaded when nothing changed, so opening the app does not add gist revisions.
 

@@ -28,7 +28,7 @@ Use the **latest stable** versions of everything. Take versions from the Android
 com.spockledorf.wellprovisioned
 ├── WellProvisionedApp.kt        // @HiltAndroidApp
 ├── MainActivity.kt
-├── di/                          // Hilt modules; NetworkModule binds the only network use (M9)
+├── di/                          // Hilt modules; NetworkModule (link import, M9) and SyncModule (gist, M10) bind the only network uses
 ├── domain/                      // PURE KOTLIN, no android.* imports
 │   ├── model/                   // Recipe, Ingredient, Unit, MealSlot, ShoppingItem, ...
 │   ├── quantity/                // Quantity parsing, formatting, unit conversion
@@ -38,7 +38,8 @@ com.spockledorf.wellprovisioned
 │   ├── plan/                    // Weeks, week start, copy week, leftovers
 │   ├── recipes/                 // Recipe filtering and the editor form
 │   ├── repository/              // Repository interfaces
-│   └── shopping/                // Aggregation, regeneration merge, sorting, share text (SHOPPING_LIST_SPEC.md)
+│   ├── shopping/                // Aggregation, regeneration merge, sorting, share text (SHOPPING_LIST_SPEC.md)
+│   └── sync/                    // Three-way merge rules for one row or one table (SYNC_SPEC.md, M10)
 ├── data/
 │   ├── db/                      // Room database, entities, DAOs, converters, migrations
 │   ├── repo/                    // Repositories (interfaces in domain, impls here)
@@ -47,6 +48,7 @@ com.spockledorf.wellprovisioned
 │   ├── shopping/                // ShoppingListGenerator: plan to saved list, less the pantry
 │   ├── backup/                  // Export and import
 │   ├── importer/                // RecipeImporter (text or link to a draft) and the HTTPS page fetcher (M9)
+│   ├── sync/                    // Gist sync (M10): SyncMerge, SyncCrypto, GistApi, SyncStore, SyncManager
 │   └── prefs/                   // DataStore
 └── ui/
     ├── theme/
@@ -105,7 +107,8 @@ Nested: `RecipeDetail(id)`, `RecipeEditor(id?)`, `SlotEditor(date, slot)`, `Sett
 GitHub Actions on push and pull request: set up JDK, run `assembleDebug`, `testDebugUnitTest`, `lint`. Cache Gradle. No secrets needed. Do not add signing keys to the repo.
 
 ## Security and privacy
-- Planned (M10): gist sync is the second and last network use. HTTPS to `api.github.com` (and the gist's raw URL for files over 1 MB) through the platform HTTP client behind an interface, so tests use a fake. The gist file is AES-256-GCM encrypted with a passphrase-derived key (`javax.crypto`, no new library); the token is encrypted with an Android Keystore key and excluded from backups. Merge rules are pure Kotlin in `domain/sync`, specified in `docs/SYNC_SPEC.md`. M11 moves `domain/` into a Kotlin Multiplatform `shared` module for the iPhone web app; see PLAN.md.
-- Until then, the network is used for one thing only: "Import from link" (M9), when the user taps it. One HTTPS GET of that page with the platform HTTP client (no new library), a timeout and a size limit (2 MB read; http links are asked for over https; cleartext traffic is off); the page's schema.org Recipe data is read and nothing else is sent or kept. The fetcher sits behind `RecipeFetcher` so tests use a saved page and never the network. Everything else works with no service or internet; with no connection the import says so and suggests pasting the text instead.
+- The network is used for two things only, and everything else works with no service or internet.
+- Gist sync (M10), only once the user has set it up: HTTPS to `api.github.com` (and, for a file over 1 MB, the gist's raw URL on `gist.githubusercontent.com`, fetched without the token) through the platform HTTP client behind `GistApi`, so tests use a fake. 20-second timeouts, a 20 MB cap, no redirects. The gist file is AES-256-GCM encrypted with a passphrase-derived key (`javax.crypto`, no new library), so GitHub only stores ciphertext. The token and passphrase are sealed with an Android Keystore key, kept out of backups and device transfer, and never logged; a failed sync logs only the exception's type. Merge rules are in `domain/sync` and `data/sync/SyncMerge`, specified in `docs/SYNC_SPEC.md`. M11 moves `domain/` into a Kotlin Multiplatform `shared` module for the iPhone web app; see PLAN.md.
+- "Import from link" (M9), when the user taps it. One HTTPS GET of that page with the platform HTTP client (no new library), a timeout and a size limit (2 MB read; http links are asked for over https; cleartext traffic is off); the page's schema.org Recipe data is read and nothing else is sent or kept. The fetcher sits behind `RecipeFetcher` so tests use a saved page and never the network. Everything else works with no service or internet; with no connection the import says so and suggests pasting the text instead.
 - No analytics or third-party SDKs.
 - Never commit `local.properties`, keystores, or `google-services.json` with real keys.

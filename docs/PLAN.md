@@ -183,19 +183,21 @@ Decided by the user (2026-12-16): sync goes through one secret gist on the user'
 How it works:
 - **One file in one gist.** `well-provisioned-sync.json` holds the whole data set in the backup format (DATA_MODEL.md), encrypted. Setup either creates a new secret gist or connects to an existing one by its ID.
 - **Encrypted with a passphrase.** A secret gist is only unlisted: anyone with its URL can read it. The file is AES-256-GCM encrypted with a key derived from the user's passphrase (PBKDF2-HMAC-SHA256, salt and iteration count stored in the file header). The platform's `javax.crypto` does this on Android and the Web Crypto API does it in the browser, so no new library. GitHub only ever sees ciphertext. A wrong passphrase gives a clear message, never a crash or a wipe.
-- **The token** is a GitHub token limited to gist access, which the user creates on github.com and pastes in. It can read and edit all of the user's gists, so it is encrypted with an Android Keystore key, never shown again, never written to backups or Android cloud backup, and removable with "Turn off sync".
-- **Merge, not overwrite.** Every synced row carries `updatedAt`; deletes leave a tombstone (id, table, `deletedAt`, kept 90 days). Sync = download, merge row by row (newer `updatedAt` wins; a tombstone newer than the row wins), upload, then check the gist's latest version is ours; if another device pushed in between, merge again. Ticking an item on one phone and adding a recipe on the other both survive.
+- **The token** is a GitHub token limited to gist access, which the user creates on github.com and pastes in. It can read and edit all of the user's gists, so it is encrypted with an Android Keystore key, never shown again, never written to backups or Android cloud backup, and removable with "Turn off sync". The passphrase is kept the same way, so a sync needs no typing.
+- **Merge, not overwrite, and no schema change.** Each device keeps a private copy of the data as of its last sync (the base, in no-backup storage). A sync downloads the gist and compares base, this device and the gist row by row: a change on one side wins, an edit beats a delete, and when both sides edited the same row the newer `updatedAt` wins. A row in the base but missing on one side was deleted there, so deletes need no tombstones. The result replaces local data (only if nothing was edited meanwhile, else merge again), is uploaded if it differs from the gist, and becomes the new base. If another device uploaded at the same moment, its version is merged in too. Ticking an item on one phone and adding a recipe on the other both survive. Rules and examples: `docs/SYNC_SPEC.md`.
 - **Settings:** week start, meals shown and sales tax sync; theme and units stay per device.
 - **When it runs:** on "Sync now", and when sync is on, at app start and when leaving the app (skipped silently with no connection). The Settings row shows the last successful sync or the last problem (no connection, token refused, wrong passphrase, gist missing).
 - **Network:** only `api.github.com` (and the gist's raw URL for files over 1 MB), HTTPS, platform HTTP client, timeouts and a size cap. No other host. The Gist API is free; nothing here uses GitHub Actions minutes.
 
 Steps:
-- [ ] Schema v4: `updatedAt` on every synced row that lacks it, a `Tombstone` table, and deletes that write tombstones; migration and migration test
-- [ ] Domain (pure Kotlin, test first): the merge rules, with a spec section in a new `docs/SYNC_SPEC.md` whose examples become tests
-- [ ] Encryption format (header, salt, iterations, nonce, ciphertext), with known-answer tests the web app (M11) will reuse
-- [ ] Gist client behind an interface (tests use a fake; no network in tests): create, read, update, version check
-- [ ] Settings > Sync: set up (create or connect), passphrase, Sync now, status, Turn off sync; token in Keystore; excluded from backups
-- [ ] Automatic sync at start and on leaving the app; failures never block the UI
+- [x] ~~Schema v4 with `updatedAt` everywhere and tombstones~~: not needed. A per-device base snapshot gives a three-way merge that sees deletes without schema changes (decided while writing the spec)
+- [x] Domain (pure Kotlin, test first): the three-way merge rules in `domain/sync`, specified in `docs/SYNC_SPEC.md`, whose examples are tests
+- [x] Whole data sets: recipes merge as a unit, duplicates are joined, rows still in use come back (`data/sync/SyncMerge`)
+- [x] Encryption format (header, salt, iterations, nonce, ciphertext), with a known-answer test made with the browser's Web Crypto API, which the web app (M11) will reuse
+- [x] Gist client behind an interface (tests use a fake; no network in tests): create, read, update, and a check for another device uploading at the same moment
+- [x] Settings > Sync: start or join, Sync now, status, Sync automatically, the gist ID to copy, Turn off sync; token and passphrase sealed with a Keystore key; excluded from backups and device transfer
+- [x] Automatic sync at start and on leaving the app; failures never block the UI or crash the app
+- [ ] Two-device check with a real token, by the user (phone and emulator; see "Done when")
 - **Done when:** two installs (phone and emulator) set up with the same gist converge after edits on both sides, including a delete on one and an edit on the other; a wrong passphrase or revoked token fails gracefully with nothing lost; the gist's content is unreadable without the passphrase; with no connection everything else works.
 
 ### M11: iPhone web app
