@@ -32,3 +32,6 @@ desktop.ini
 
 # The original spreadsheet stays out of git (personal data, Microsoft template)
 reference/
+
+# Local preview servers for Claude Code
+.claude/launch.json

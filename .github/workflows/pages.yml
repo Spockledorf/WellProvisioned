@@ -1,0 +1,56 @@
+name: Pages
+
+# Publishes the iPhone web app (for now the M11 spike test pages) to GitHub Pages.
+# Public repo: standard runners are free. Runs only when the web files change, or by hand.
+on:
+  push:
+    branches: [main]
+    paths: ["spike/**", ".github/workflows/pages.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build the web pages
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v6
+
+      - name: Build
+        run: ./gradlew -p spike site --stacktrace
+
+      # The Pages artifact counts toward storage only until it is deployed: keep it one day.
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: spike/build/site
+          retention-days: 1
+
+  deploy:
+    name: Deploy
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v5

@@ -1,13 +1,13 @@
 name: CI
 
 # Public repo on GitHub Free: standard runners are free here, but keep runs few and
-# short: push builds only main (pull requests cover other branches), docs-only changes skip CI.
+# short: push builds only main (pull requests cover other branches); docs and the web spike skip it.
 on:
   push:
     branches: [main]
-    paths-ignore: ["**.md", "docs/**"]
+    paths-ignore: ["**.md", "docs/**", "spike/**", ".github/workflows/pages.yml"]
   pull_request:
-    paths-ignore: ["**.md", "docs/**"]
+    paths-ignore: ["**.md", "docs/**", "spike/**", ".github/workflows/pages.yml"]
 
 permissions:
   contents: read

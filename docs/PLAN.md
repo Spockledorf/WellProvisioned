@@ -207,7 +207,12 @@ There is no Mac, so no native iOS app (it would need Xcode). Instead: an offline
 - **UI technology:** chosen at the start of M11 with a short spike on a real iPhone. Candidates: Compose Multiplatform for web (Wasm), or Kotlin/JS with plain HTML. Judged on text input, VoiceOver, download size and offline start in Safari.
 - **Offline:** a service worker caches the app; data lives in IndexedDB. The token is stored there too; the browser cannot protect it as well as the Keystore, which Settings says.
 - **Scope:** recipes (view, add, edit), the plan, the shopping list with check-off, pantry, cook mode (screen kept on with the Wake Lock API), import from pasted text. Not in the web app: import from a link (browsers block reading other sites' pages), home-screen widget, sharing into the app, local backup files (sync is the copy).
-- **Hosting:** GitHub Pages, deployed by a workflow on standard `ubuntu-latest` only. Pages on the free plan needs a public repository; see open question 7.
+- **Hosting:** GitHub Pages (`https://spockledorf.github.io/WellProvisioned/`), deployed by `.github/workflows/pages.yml` on standard `ubuntu-latest` only, when the web files change. The repository is public (open question 7).
+- **Spike (2026-12-16):** two throwaway test pages in `spike/` (a separate Gradle build, so Android CI skips it): plain HTML from Kotlin/JS, and Compose for web. The user's iPhone runs iOS 16, so Compose can only use its JS build (its Wasm build needs iOS 18.2). Checked in a desktop browser first: the HTML page downloads about 24 KB and every element is visible to screen readers; the Compose page downloads about 11 MB uncompressed (roughly 4 MB as Pages sends it) and screen readers see one empty element.
+- [ ] Spike on the user's iPhone: both test pages tried in Safari and from the home screen, online and in airplane mode; the UI technology chosen
+- [ ] Shared module: `domain/` (and the backup format and sync merge) in a Kotlin Multiplatform `shared` module; Android unchanged, its tests green
+- [ ] Web app: screens, IndexedDB storage, gist sync with Web Crypto, offline service worker, home-screen icon
+- [ ] Two-device check: iPhone and Android phone, by the user
 - **Done when:** on the user's iPhone the app installs from Safari to the home screen, opens in airplane mode, and a recipe, plan entry and list tick made there appear on the Android phone after sync, and the reverse.
 
 ### M12+: Later

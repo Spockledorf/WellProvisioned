@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>WP HTML test</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="apple-touch-icon" href="icon-180.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="WP HTML">
+  <meta name="theme-color" content="#2E5E4E">
+  <style>
+    :root { color-scheme: light dark; --accent: #2E5E4E; --bg: #F4EFE2; --fg: #1d1d1b; }
+    @media (prefers-color-scheme: dark) { :root { --accent: #8CC7B1; --bg: #161a18; --fg: #ecebe6; } }
+    body { margin: 0; font: -apple-system-body; font-family: -apple-system, system-ui, sans-serif; background: var(--bg); color: var(--fg);
+           padding: env(safe-area-inset-top) 16px env(safe-area-inset-bottom); }
+    h1 { font-size: 1.5rem; color: var(--accent); } h2 { font-size: 1.15rem; margin-top: 1.6rem; }
+    table { border-collapse: collapse; width: 100%; } td { padding: 6px 4px; border-bottom: 1px solid #8884; vertical-align: top; }
+    td:last-child { font-weight: 600; } .yes { color: #2e7d32; } .no { color: #c62828; }
+    @media (prefers-color-scheme: dark) { .yes { color: #81c784; } .no { color: #ef9a9a; } }
+    form { display: flex; gap: 8px; align-items: end; flex-wrap: wrap; } label { display: block; }
+    input[type=text] { font-size: 1rem; padding: 10px; min-height: 44px; box-sizing: border-box; flex: 1; min-width: 12rem; border-radius: 8px; border: 1px solid #888; }
+    button { font-size: 1rem; min-height: 44px; padding: 0 16px; border-radius: 22px; border: 0; background: var(--accent); color: var(--bg); }
+    ul { list-style: none; padding: 0; } li label { display: flex; align-items: center; gap: 12px; min-height: 44px; }
+    input[type=checkbox] { width: 24px; height: 24px; accent-color: var(--accent); }
+    li input:checked + span { text-decoration: line-through; opacity: .6; }
+  </style>
+</head>
+<body>
+  <main id="app"><h1>Well Provisioned: HTML test</h1></main>
+  <script src="helpers.js"></script>
+  <script>wpSpike.makeOffline('wp-spike-v1');</script>
+  <script src="app.js"></script>
+</body>
+</html>
