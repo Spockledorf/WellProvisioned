@@ -113,6 +113,11 @@ internal class SyncStore @Inject constructor(
         }
     }
 
+    /** A new token for the same setup (the old one expired); unlike [save], the base stays. */
+    fun replaceToken(token: String) {
+        prefs.edit { putString(TOKEN, box.seal(token)) }
+    }
+
     var autoSync: Boolean
         get() = prefs.getBoolean(AUTO, true)
         set(value) = prefs.edit { putBoolean(AUTO, value) }

@@ -72,6 +72,16 @@ class SyncManagerTest {
         file.copy(recipes = file.recipes + BackupRecipe(id = newId(), name = name, createdAt = 1, updatedAt = System.currentTimeMillis()))
     }
 
+    private fun withoutRecipe(name: String): (BackupFile) -> BackupFile = { file ->
+        val id = file.recipes.single { it.name == name }.id
+        file.copy(
+            recipes = file.recipes.filter { it.id != id },
+            recipeIngredients = file.recipeIngredients.filter { it.recipeId != id },
+            recipeTags = file.recipeTags.filter { it.recipeId != id },
+            mealPlanEntries = file.mealPlanEntries.map { if (it.recipeId == id) it.copy(recipeId = null) else it },
+        )
+    }
+
     private fun saveLocally(name: String) = runBlocking { recipes.saveRecipe(Recipe(id = "", name = name)).getOrThrow() }
 
     @Test
@@ -118,17 +128,26 @@ class SyncManagerTest {
     @Test
     fun aDeleteOnTheOtherDeviceArrives() = runBlocking {
         sync.createGist(token, passphrase)
-        otherDevice { file ->
-            val pancakes = file.recipes.single { it.name == "Easy Pancakes" }.id
-            file.copy(
-                recipes = file.recipes.filter { it.id != pancakes },
-                recipeIngredients = file.recipeIngredients.filter { it.recipeId != pancakes },
-                recipeTags = file.recipeTags.filter { it.recipeId != pancakes },
-                mealPlanEntries = file.mealPlanEntries.map { if (it.recipeId == pancakes) it.copy(recipeId = null) else it },
-            )
-        }
+        otherDevice(withoutRecipe("Easy Pancakes"))
         assertNull(sync.syncNow())
         assertFalse("Easy Pancakes" in localNames())
+    }
+
+    @Test
+    fun anExpiredTokenIsReplacedAndTheBaseIsKept() = runBlocking {
+        sync.createGist(token, passphrase)
+        gist.acceptedToken = "the new token"
+        assertEquals(SyncProblem.TOKEN_REFUSED, sync.syncNow())
+        // A wrong new token is refused before it replaces anything.
+        assertEquals(SyncProblem.TOKEN_REFUSED, sync.changeToken("a typo"))
+
+        // Meanwhile the other device deleted a recipe: it arrives as a delete only if the base was kept.
+        otherDevice(withoutRecipe("Easy Pancakes"))
+        assertNull(sync.changeToken(" the new token "))
+        assertFalse("Easy Pancakes" in localNames())
+        assertNull(sync.status.value.problem)
+        assertNull(sync.syncNow())
+        assertEquals(1, gist.creates)
     }
 
     @Test

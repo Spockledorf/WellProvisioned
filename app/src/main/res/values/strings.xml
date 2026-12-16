@@ -431,9 +431,13 @@
     <string name="sync_gist_id_summary">Enter this on your other device to join.</string>
     <string name="sync_copy">Copy</string>
     <string name="sync_copied">Gist ID copied</string>
+    <string name="sync_change_token">Change token</string>
+    <string name="sync_change_token_summary">Use a new GitHub token, for example when the old one expires. Your data and the gist stay as they are.</string>
+    <string name="sync_change_token_help">Make it on github.com the same way, with only \"gist\" ticked.</string>
+    <string name="sync_change_token_confirm">Use this token</string>
     <string name="sync_turn_off">Turn off sync</string>
     <string name="sync_turn_off_title">Turn off sync on this phone?</string>
-    <string name="sync_turn_off_message">Your data stays on this phone, and the gist stays on GitHub. This phone forgets the token and passphrase. You can set sync up again any time.</string>
+    <string name="sync_turn_off_message">Your data stays on this phone, and the gist stays on GitHub. This phone forgets the token, the passphrase and the gist ID. To join again later, copy the gist ID from your other device.</string>
     <string name="sync_turn_off_confirm">Turn off</string>
     <string name="sync_problem_no_connection">No connection. Your changes are kept and sync next time.</string>
     <string name="sync_setup_no_connection">No connection. Connect to the internet and try again.</string>

@@ -87,6 +87,16 @@ public class SyncManager @Inject internal constructor(
         sync(config)
     }
 
+    /** Replaces the token (for example when it expired), then syncs. Null on success. */
+    public suspend fun changeToken(token: String): SyncProblem? = attempt {
+        val config = store.config() ?: throw GistException(SyncProblem.NEEDS_SETUP)
+        val updated = config.copy(token = token.trim())
+        // Reading the gist proves the new token before it replaces the old one.
+        api.read(updated.token, updated.gistId)
+        store.replaceToken(updated.token)
+        sync(updated)
+    }
+
     /** Syncs now. Null on success. */
     public suspend fun syncNow(): SyncProblem? = attempt { syncWithStoredSetup() }
 

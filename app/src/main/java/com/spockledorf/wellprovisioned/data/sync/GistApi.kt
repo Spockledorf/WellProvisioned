@@ -180,7 +180,7 @@ internal object GistJson {
             val truncated = (file?.get("truncated") as? JsonPrimitive)?.booleanOrNull == true
             return Parsed(
                 GistFile(id, history, file?.string("content")),
-                if (truncated) file?.string("raw_url") else null,
+                if (truncated) file.string("raw_url") else null,
             )
         } catch (_: SerializationException) {
             throw GistException(SyncProblem.FAILED)
@@ -198,9 +198,14 @@ internal object GistIds {
 
     fun isValid(id: String): Boolean = hex.matches(id)
 
-    /** The id from "abc123…" or "https://gist.github.com/user/abc123…", or null. */
+    /** The id from "abc123…", "abc1 23…" (as [grouped] shows it) or "https://gist.github.com/user/abc123…", or null. */
     fun parse(input: String): String? {
-        val last = input.trim().trimEnd('/').substringAfterLast('/').substringBefore('#').substringBefore('?')
+        val last = input.filterNot(Char::isWhitespace).trimEnd('/').substringAfterLast('/').substringBefore('#').substringBefore('?')
         return last.takeIf(::isValid)?.lowercase()
     }
+
+    /** [id] in groups of four, easier to read across to another device: "aa11 bb22 …". */
+    fun grouped(id: String): String = id.chunked(GROUP).joinToString(" ")
+
+    private const val GROUP = 4
 }

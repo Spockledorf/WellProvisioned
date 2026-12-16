@@ -2,6 +2,7 @@ package com.spockledorf.wellprovisioned.ui.settings
 
 import android.content.ClipData
 import android.text.format.DateUtils
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -68,6 +69,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.spockledorf.wellprovisioned.R
+import com.spockledorf.wellprovisioned.data.sync.GistIds
 import com.spockledorf.wellprovisioned.data.sync.SyncProblem
 import com.spockledorf.wellprovisioned.data.sync.SyncStatus
 import com.spockledorf.wellprovisioned.ui.theme.WellProvisionedTheme
@@ -82,6 +84,7 @@ public object SyncTags {
     public const val PROBLEM: String = "sync:problem"
     public const val STATUS: String = "sync:status"
     public const val GIST_ID: String = "sync:gist-id"
+    public const val NEW_TOKEN: String = "sync:new-token"
 }
 
 @Composable
@@ -100,6 +103,7 @@ public fun SyncScreen(onBack: () -> Unit, viewModel: SyncViewModel = hiltViewMod
             onSyncNow = viewModel::syncNow,
             onAutoSync = viewModel::setAutoSync,
             onTurnOff = viewModel::turnOff,
+            onChangeToken = viewModel::changeToken,
         ),
     )
 }
@@ -115,6 +119,7 @@ public data class SyncActions(
     val onSyncNow: () -> Unit = {},
     val onAutoSync: (Boolean) -> Unit = {},
     val onTurnOff: () -> Unit = {},
+    val onChangeToken: (String) -> Unit = {},
 )
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -260,6 +265,35 @@ private fun SecretField(value: String, onChange: (String) -> Unit, label: Int, h
 @Composable
 private fun SyncOn(status: SyncStatus, actions: SyncActions, snackbarHostState: SnackbarHostState) {
     var confirmOff by rememberSaveable { mutableStateOf(false) }
+    var changingToken by rememberSaveable { mutableStateOf(false) }
+    if (changingToken) {
+        // Not saveable: a token stays out of saved instance state.
+        var newToken by remember { mutableStateOf("") }
+        AlertDialog(
+            onDismissRequest = { changingToken = false },
+            title = { Text(stringResource(R.string.sync_change_token)) },
+            text = {
+                SecretField(
+                    value = newToken,
+                    onChange = { newToken = it },
+                    label = R.string.sync_token_label,
+                    help = R.string.sync_change_token_help,
+                    tag = SyncTags.NEW_TOKEN,
+                    enabled = true,
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        changingToken = false
+                        actions.onChangeToken(newToken)
+                    },
+                    enabled = newToken.isNotBlank(),
+                ) { Text(stringResource(R.string.sync_change_token_confirm)) }
+            },
+            dismissButton = { TextButton(onClick = { changingToken = false }) { Text(stringResource(R.string.settings_cancel)) } },
+        )
+    }
     if (confirmOff) {
         AlertDialog(
             onDismissRequest = { confirmOff = false },
@@ -309,7 +343,7 @@ private fun SyncOn(status: SyncStatus, actions: SyncActions, snackbarHostState: 
         headlineContent = { Text(stringResource(R.string.sync_gist_id)) },
         supportingContent = {
             Column {
-                Text(gistId, fontFamily = FontFamily.Monospace)
+                Text(GistIds.grouped(gistId), fontFamily = FontFamily.Monospace)
                 Text(stringResource(R.string.sync_gist_id_summary))
             }
         },
@@ -325,6 +359,13 @@ private fun SyncOn(status: SyncStatus, actions: SyncActions, snackbarHostState: 
         },
         // The list item merges its texts for TalkBack, so the tag goes on the item itself.
         modifier = Modifier.testTag(SyncTags.GIST_ID),
+    )
+    ListItem(
+        headlineContent = { Text(stringResource(R.string.sync_change_token)) },
+        supportingContent = { Text(stringResource(R.string.sync_change_token_summary)) },
+        modifier = Modifier
+            .heightIn(min = 48.dp)
+            .clickable(enabled = !status.isSyncing, role = Role.Button) { changingToken = true },
     )
     HorizontalDivider()
     OutlinedButton(onClick = { confirmOff = true }, modifier = Modifier.heightIn(min = 48.dp)) {

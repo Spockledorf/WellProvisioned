@@ -25,7 +25,10 @@ import com.spockledorf.wellprovisioned.data.backup.BackupRecipe
 import com.spockledorf.wellprovisioned.data.seed.ReferenceDataSeeder
 import com.spockledorf.wellprovisioned.data.seed.SampleDataLoader
 import com.spockledorf.wellprovisioned.data.sync.FakeGistApi
+import com.spockledorf.wellprovisioned.data.sync.GistIds
 import com.spockledorf.wellprovisioned.data.sync.SyncCrypto
+import com.spockledorf.wellprovisioned.data.sync.SyncManager
+import com.spockledorf.wellprovisioned.data.sync.SyncProblem
 import com.spockledorf.wellprovisioned.domain.model.newId
 import com.spockledorf.wellprovisioned.ui.eventually
 import com.spockledorf.wellprovisioned.ui.navigation.WellProvisionedAppShell
@@ -37,6 +40,7 @@ import java.time.LocalDate
 import javax.inject.Inject
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -59,6 +63,7 @@ class SyncFlowTest {
         createAndroidComposeRule<HiltTestActivity>()
 
     @Inject internal lateinit var gist: FakeGistApi
+    @Inject lateinit var sync: SyncManager
     @Inject internal lateinit var crypto: SyncCrypto
     @Inject lateinit var backup: BackupManager
     @Inject lateinit var seeder: ReferenceDataSeeder
@@ -108,7 +113,7 @@ class SyncFlowTest {
         // Synced: the gist ID to enter on the other device is shown.
         waitFor(hasTestTag(SyncTags.GIST_ID))
         compose.onNodeWithTag(SyncTags.GIST_ID).assertIsDisplayed()
-        compose.onNodeWithText(FakeGistApi.GIST_ID).assertIsDisplayed()
+        compose.onNodeWithText(GistIds.grouped(FakeGistApi.GIST_ID)).assertIsDisplayed()
         assertEquals(1, gist.versions.size)
 
         // The other device adds a recipe; "Sync now" brings it here.
@@ -189,6 +194,27 @@ class SyncFlowTest {
         // Token, passphrase, then the passphrase again: each field has its own Show.
         compose.onAllNodes(hasText(text(R.string.sync_show)) and hasClickAction())[1].performScrollTo().performClick()
         compose.onNodeWithTag(SyncTags.PASSPHRASE).assert(displays(passphrase))
+    }
+
+    @Test
+    fun changeTheTokenWhenTheOldOneExpired() {
+        runBlocking {
+            sync.createGist(FakeGistApi.TOKEN, passphrase)
+            gist.acceptedToken = "the new token"
+            assertEquals(SyncProblem.TOKEN_REFUSED, sync.syncNow())
+        }
+        showSyncScreen()
+        waitFor(hasText(text(R.string.sync_problem_token)))
+
+        compose.onNodeWithText(text(R.string.sync_change_token)).performScrollTo().performClick()
+        compose.onNodeWithTag(SyncTags.NEW_TOKEN).performTextInput("the new token")
+        compose.onNodeWithText(text(R.string.sync_change_token_confirm)).performClick()
+
+        compose.waitUntil(5_000) {
+            compose.onAllNodes(hasText(text(R.string.sync_problem_token))).fetchSemanticsNodes().isEmpty() && !sync.status.value.isSyncing
+        }
+        assertNull(runBlocking { sync.syncNow() })
+        assertEquals(FakeGistApi.GIST_ID, sync.status.value.gistId)
     }
 
     @Test

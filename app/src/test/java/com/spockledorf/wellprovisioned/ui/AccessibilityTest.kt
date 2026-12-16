@@ -249,6 +249,9 @@ class AccessibilityTest {
         runBlocking { sync.createGist(FakeGistApi.TOKEN, "pass phrase one") }
         waitFor(hasTestTag(SyncTags.GIST_ID))
         check("Sync on")
+        compose.onNodeWithText(text(R.string.sync_change_token)).performScrollTo().performClick()
+        waitFor(hasTestTag(SyncTags.NEW_TOKEN))
+        check("Change token dialog")
         assertTrue("At font scale $fontScale:\n" + problems.joinToString("\n"), problems.isEmpty())
     }
 

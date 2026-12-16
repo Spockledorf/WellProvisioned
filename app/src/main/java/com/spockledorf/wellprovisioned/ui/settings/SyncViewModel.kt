@@ -91,6 +91,11 @@ public class SyncViewModel @Inject constructor(private val sync: SyncManager) : 
         }
     }
 
+    public fun changeToken(token: String) {
+        if (token.isBlank()) return
+        viewModelScope.launch { sync.changeToken(token) }
+    }
+
     public fun syncNow() {
         viewModelScope.launch { sync.syncNow() }
     }
