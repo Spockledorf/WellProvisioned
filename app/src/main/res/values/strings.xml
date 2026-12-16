@@ -393,7 +393,7 @@
     <string name="import_site_failed">The site didn\'t send the page. Try again later, or paste the recipe text above.</string>
     <!-- Sync through a GitHub gist (M10) -->
     <string name="settings_sync">Sync</string>
-    <string name="settings_sync_off">Off. Keep another phone or the iPhone web app in step.</string>
+    <string name="settings_sync_off">Off. Keep another device in step.</string>
     <string name="settings_sync_on">On. Last synced %1$s</string>
     <string name="settings_sync_never">On. Not synced yet</string>
     <string name="settings_sync_problem">On. Last sync didn\'t finish: tap for details</string>
@@ -434,6 +434,7 @@
     <string name="sync_turn_off_message">Your data stays on this phone, and the gist stays on GitHub. This phone forgets the token and passphrase. You can set sync up again any time.</string>
     <string name="sync_turn_off_confirm">Turn off</string>
     <string name="sync_problem_no_connection">No connection. Your changes are kept and sync next time.</string>
+    <string name="sync_setup_no_connection">No connection. Connect to the internet and try again.</string>
     <string name="sync_problem_token">GitHub refused the token. Check that it has the gist scope and hasn\'t expired.</string>
     <string name="sync_problem_gist">Gist not found. Check the gist ID, and that the token belongs to the same GitHub account.</string>
     <string name="sync_problem_passphrase">Wrong passphrase. Use the same passphrase as on your other device.</string>

@@ -1,5 +1,6 @@
 package com.spockledorf.wellprovisioned.data.sync
 
+import android.util.Log
 import com.spockledorf.wellprovisioned.data.backup.BackupChecks
 import com.spockledorf.wellprovisioned.data.backup.BackupException
 import com.spockledorf.wellprovisioned.data.backup.BackupFile
@@ -8,6 +9,7 @@ import com.spockledorf.wellprovisioned.di.ApplicationScope
 import java.time.Clock
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
@@ -184,6 +186,14 @@ public class SyncManager @Inject internal constructor(
                         null
                     } catch (e: GistException) {
                         e.problem
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        // A full disk, a database error, a bug: report it, never crash (a background
+                        // sync has no caller to catch it). Only the type is logged; a message could
+                        // hold data, and the token must never reach a log.
+                        Log.w(TAG, "Sync failed: ${e.javaClass.name}")
+                        SyncProblem.FAILED
                     }
                 }
                 val quiet = quietWhenOffline && problem == SyncProblem.NO_CONNECTION
@@ -208,6 +218,7 @@ public class SyncManager @Inject internal constructor(
     )
 
     private companion object {
+        const val TAG = "WellProvisionedSync"
         const val MAX_ROUNDS = 4
         const val AUTO_START_GAP_MS = 10_000L
     }

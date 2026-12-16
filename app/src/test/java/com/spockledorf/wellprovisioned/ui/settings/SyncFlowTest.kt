@@ -160,6 +160,20 @@ class SyncFlowTest {
     }
 
     @Test
+    fun noConnectionDuringSetupSaysToTryAgainAndKeepsNothing() {
+        gist.offline = true
+        showSyncScreen()
+        type(SyncTags.TOKEN, FakeGistApi.TOKEN)
+        type(SyncTags.PASSPHRASE, passphrase)
+        type(SyncTags.CONFIRM, passphrase)
+        compose.onNodeWithTag(SyncTags.SUBMIT).performScrollTo().performClick()
+
+        waitFor(hasText(text(R.string.sync_setup_no_connection)))
+        compose.onNodeWithTag(SyncTags.SUBMIT).assertIsDisplayed()
+        assertTrue(gist.versions.isEmpty())
+    }
+
+    @Test
     fun settingsShowsSyncAndOpensIt() {
         compose.setContent { WellProvisionedTheme { WellProvisionedAppShell() } }
         waitFor(hasText(text(R.string.plan_title)))

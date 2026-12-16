@@ -129,6 +129,20 @@ class SyncManagerTest {
     }
 
     @Test
+    fun anUnexpectedErrorIsReportedNotThrownAndTheNextSyncFinishes() = runBlocking {
+        sync.createGist(token, passphrase)
+        saveLocally("Tacos")
+        gist.beforeNextUpdate = { throw IllegalStateException("disk full") }
+        assertEquals(SyncProblem.FAILED, sync.syncNow())
+        assertFalse(sync.status.value.isSyncing)
+        assertEquals(SyncProblem.FAILED, sync.status.value.problem)
+
+        assertNull(sync.syncNow())
+        assertTrue("Tacos" in names(gistData()))
+        assertNull(sync.status.value.problem)
+    }
+
+    @Test
     fun anotherDeviceUploadingAtTheSameMomentIsMergedIn() = runBlocking {
         sync.createGist(token, passphrase)
         saveLocally("Tacos")

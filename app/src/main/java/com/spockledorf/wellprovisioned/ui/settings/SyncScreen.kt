@@ -201,7 +201,10 @@ private fun SetupForm(state: SyncUiState, actions: SyncActions) {
             enabled = !working,
         )
     }
-    val problem = form.problem?.let { formProblemText(it) } ?: state.setupProblem?.let { problemText(it) }
+    val problem = form.problem?.let { formProblemText(it) } ?: state.setupProblem?.let {
+        // Nothing syncs until setup succeeds, so "changes sync next time" would mislead here.
+        if (it == SyncProblem.NO_CONNECTION) stringResource(R.string.sync_setup_no_connection) else problemText(it)
+    }
     if (problem != null) ProblemText(problem)
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
         Button(
