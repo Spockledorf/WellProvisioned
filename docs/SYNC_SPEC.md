@@ -47,9 +47,10 @@ Some things must be unique, and two devices can each add their own before they f
 | tags | name, any case | the one in the base, else the smaller id |
 | plan entries | date and meal | the newer `updatedAt`, then as above |
 | pantry items | key | the newer `updatedAt`, then as above |
+| shopping lists | (the app keeps one list) | the newer `generatedAt`, then as above |
 | shopping items | list and key | the newer `updatedAt`, then as above |
 
-Everything that used a dropped duplicate is repointed to the kept one: recipes and the list use the kept "garlic" (example 17), recipe tags use the kept tag (example 18), leftovers point at the kept plan entry (example 19), and a new meal in an occupied slot replaces the older one (example 20).
+Everything that used a dropped duplicate is repointed to the kept one: recipes and the list use the kept "garlic" (example 17), recipe tags use the kept tag (example 18), leftovers point at the kept plan entry (example 19), a new meal in an occupied slot replaces the older one (example 20), and two shopping lists become the newer one, holding the other's items too, joined by key (example 25). Items the other list held for another week stay until the next rebuild of the list removes them (SHOPPING_LIST_SPEC.md section 7: bought and manual items are kept).
 
 ## 6. Things that are still used come back
 
@@ -57,7 +58,7 @@ A row deleted on one device but still used by a row on the other comes back, fro
 
 ## 7. First sync
 
-The base is empty, so everything on both sides counts as "added" and the two data sets are combined, duplicates resolved as in section 5 (example 24). Connecting a second phone that already has its own recipes keeps both sets. Turning sync off forgets the base, so setting it up again later is a first sync too: nothing on either side is lost. Settings that sync (week start, meals shown, sales tax) are taken from the gist on a phone's first sync, since joining means joining the shared setup.
+The base is empty, so everything on both sides counts as "added" and the two data sets are combined, duplicates resolved as in section 5 (example 24). Connecting a second phone that already has its own recipes keeps both sets. The sample recipes get the same ids on every phone (made from their names), so loading the samples on both does not double them. Turning sync off forgets the base, so setting it up again later is a first sync too: nothing on either side is lost. Settings that sync (week start, meals shown, sales tax) are taken from the gist on a phone's first sync, since joining means joining the shared setup.
 
 ## 8. One sync, step by step
 

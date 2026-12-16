@@ -13,6 +13,8 @@ import java.util.Objects
  * [ThreeWayMerge], recipes as whole units, then restores rows still in use and joins duplicates.
  */
 internal object SyncMerge {
+    /** Every shopping list shares this key: the app keeps one list. */
+    private const val ONE_LIST = "the shopping list"
 
     /** [base] is null on a device's first sync. Theme and units always come from [local]. */
     fun merge(base: BackupFile?, local: BackupFile, remote: BackupFile): BackupFile {
@@ -101,8 +103,14 @@ internal object SyncMerge {
             { it.id }, { it.key },
             inBase(b.pantryItems) { it.id },
         ) { it.updatedAt }.rows
+        // The app keeps one shopping list, so two become one: the newer, holding the other's items too
+        // (example 25). A rebuild later drops generated items the plan no longer needs.
+        val listResult = ThreeWayMerge.dedupe(lists.values, { it.id }, { ONE_LIST }, inBase(b.shoppingLists) { it.id }) { it.generatedAt }
         val mergedItems = ThreeWayMerge.dedupe(
-            items.values.map { i -> i.ingredientId?.let(ingredientMap::get)?.let { i.copy(ingredientId = it) } ?: i },
+            items.values.map { i ->
+                val moved = listResult.replaced[i.listId]?.let { i.copy(listId = it) } ?: i
+                moved.ingredientId?.let(ingredientMap::get)?.let { moved.copy(ingredientId = it) } ?: moved
+            },
             { it.id }, { it.listId to it.key },
             inBase(b.shoppingItems) { it.id },
         ) { it.updatedAt }.rows
@@ -141,7 +149,7 @@ internal object SyncMerge {
                 mealPlanEntries = mergedEntries.map {
                     it.copy(recipeId = it.recipeId.orNullIfNotIn(recipeIds), leftoversFromEntryId = it.leftoversFromEntryId.orNullIfNotIn(entryIds))
                 },
-                shoppingLists = lists.values.toList(),
+                shoppingLists = listResult.rows,
                 shoppingItems = mergedItems.map {
                     it.copy(
                         ingredientId = it.ingredientId.orNullIfNotIn(ingredientIds),

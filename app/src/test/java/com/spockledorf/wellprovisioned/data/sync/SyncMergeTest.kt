@@ -196,6 +196,24 @@ class SyncMergeTest {
     }
 
     @Test
+    fun example25_twoListsBecomeTheNewerOneHoldingBothSetsOfItems() {
+        val older = BackupShoppingList("list-a", "2026-12-07", "2026-12-13", 100)
+        val newer = BackupShoppingList("list-b", "2026-12-14", "2026-12-20", 200)
+        val local = file(
+            lists = listOf(older),
+            items = listOf(item("a1", "milk").copy(listId = "list-a"), item("a2", "eggs", updatedAt = 300).copy(listId = "list-a")),
+        )
+        val remote = file(
+            lists = listOf(newer),
+            items = listOf(item("b1", "eggs").copy(listId = "list-b"), item("b2", "bread").copy(listId = "list-b")),
+        )
+        val merged = merge(null, local, remote)
+        assertEquals(listOf("list-b"), merged.shoppingLists.map { it.id })
+        assertEquals(listOf("a1", "a2", "b2"), merged.shoppingItems.map { it.id })
+        assertTrue(merged.shoppingItems.all { it.listId == "list-b" })
+    }
+
+    @Test
     fun aTickHereAndANewItemThereBothSurvive() {
         val base = file(lists = listOf(list), items = listOf(item("s1", "milk")))
         val local = base.copy(shoppingItems = listOf(item("s1", "milk", ShoppingStatus.BOUGHT, 200)))

@@ -171,6 +171,41 @@ class SyncManagerTest {
     }
 
     @Test
+    fun joiningWithTheSameSampleDataOnBothDevicesDoublesNothing() = runBlocking {
+        // The other device loaded the same samples, a little later: the same recipe ids (made from
+        // the names), but its own ids for ingredients, tags, ingredient rows and plan entries.
+        val mine = backup.snapshot()
+        val ingredientIds = mine.ingredients.associate { it.id to newId() }
+        val tagIds = mine.tags.associate { it.id to newId() }
+        val entryIds = mine.mealPlanEntries.associate { it.id to newId() }
+        val theirs = mine.copy(
+            tags = mine.tags.map { it.copy(id = tagIds.getValue(it.id)) },
+            ingredients = mine.ingredients.map { it.copy(id = ingredientIds.getValue(it.id)) },
+            recipes = mine.recipes.map { it.copy(createdAt = it.createdAt + 5_000, updatedAt = it.updatedAt + 5_000) },
+            recipeTags = mine.recipeTags.map { it.copy(tagId = tagIds.getValue(it.tagId)) },
+            recipeIngredients = mine.recipeIngredients.map { it.copy(id = newId(), ingredientId = ingredientIds.getValue(it.ingredientId)) },
+            mealPlanEntries = mine.mealPlanEntries.map {
+                it.copy(
+                    id = entryIds.getValue(it.id),
+                    leftoversFromEntryId = it.leftoversFromEntryId?.let(entryIds::getValue),
+                    createdAt = it.createdAt + 5_000,
+                    updatedAt = it.updatedAt + 5_000,
+                )
+            },
+        )
+        gist.create(token, crypto.encrypt(backup.encode(theirs), passphrase, crypto.newSalt()))
+
+        assertNull(sync.connect(token, FakeGistApi.GIST_ID, passphrase))
+        val after = backup.snapshot()
+        assertEquals(mine.recipes.size, after.recipes.size)
+        assertEquals(mine.recipeIngredients.size, after.recipeIngredients.size)
+        assertEquals(mine.ingredients.size, after.ingredients.size)
+        assertEquals(mine.tags.size, after.tags.size)
+        assertEquals(mine.mealPlanEntries.size, after.mealPlanEntries.size)
+        assertEquals(after.recipes.map { it.name }.sorted(), gistData().recipes.map { it.name }.sorted())
+    }
+
+    @Test
     fun aWrongPassphraseKeepsNothing() = runBlocking {
         gist.create(token, crypto.encrypt(backup.encode(backup.snapshot()), "the right one", crypto.newSalt()))
         assertEquals(SyncProblem.WRONG_PASSPHRASE, sync.connect(token, FakeGistApi.GIST_ID, "the wrong one"))
