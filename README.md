@@ -58,7 +58,7 @@ Optional. With sync off, or with no connection, the app works exactly the same.
 2. **On the first device:** Settings, Sync, "Start syncing from this phone". Paste the token, choose a passphrase of at least 8 characters, and tap Start syncing. The app creates a secret gist and shows its ID; copy it.
 3. **On the other device:** Settings, Sync, "Join sync from another device". Paste a token from the same GitHub account (the same one is fine), the gist ID, and the same passphrase. Both devices' data is combined.
 
-After that, the app syncs when it opens and when you leave it, or when you tap Sync now. The passphrase can't be recovered: if it's lost, turn sync off on each device (your data stays) and start again with a new one. The token can read and edit all your gists, so the app keeps it encrypted on the phone and uses it only for the sync gist; delete it on GitHub to cut access at any time.
+After that, the app syncs when it opens and when you leave it, or when you tap Sync now. When a token expires, make a new one the same way and use Change token on each device. The passphrase can't be recovered: if it's lost, turn sync off on each device (your data stays) and start again with a new one. The token can read and edit all your gists, so the app keeps it encrypted on the phone and uses it only for the sync gist; delete it on GitHub to cut access at any time.
 
 ## Tech
 Kotlin, Jetpack Compose, Material 3, Room, Hilt, Navigation Compose, DataStore. Offline-first. Min SDK 26.

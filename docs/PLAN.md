@@ -195,7 +195,7 @@ Steps:
 - [x] Whole data sets: recipes merge as a unit, duplicates are joined, rows still in use come back (`data/sync/SyncMerge`)
 - [x] Encryption format (header, salt, iterations, nonce, ciphertext), with a known-answer test made with the browser's Web Crypto API, which the web app (M11) will reuse
 - [x] Gist client behind an interface (tests use a fake; no network in tests): create, read, update, and a check for another device uploading at the same moment
-- [x] Settings > Sync: start or join, Sync now, status, Sync automatically, the gist ID to copy, Turn off sync; token and passphrase sealed with a Keystore key; excluded from backups and device transfer
+- [x] Settings > Sync: start or join, Sync now, status, Sync automatically, the gist ID to copy, Change token (when it expires), Turn off sync; token and passphrase sealed with a Keystore key; excluded from backups and device transfer
 - [x] Automatic sync at start and on leaving the app; failures never block the UI or crash the app
 - [ ] Two-device check with a real token, by the user (phone and emulator; see "Done when")
 - **Done when:** two installs (phone and emulator) set up with the same gist converge after edits on both sides, including a delete on one and an edit on the other; a wrong passphrase or revoked token fails gracefully with nothing lost; the gist's content is unreadable without the passphrase; with no connection everything else works.
