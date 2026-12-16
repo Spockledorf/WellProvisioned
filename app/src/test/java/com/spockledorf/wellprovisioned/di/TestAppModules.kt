@@ -12,6 +12,11 @@ import com.spockledorf.wellprovisioned.data.db.dao.RecipeDao
 import com.spockledorf.wellprovisioned.data.db.dao.ReferenceDataDao
 import com.spockledorf.wellprovisioned.data.db.dao.ShoppingDao
 import com.spockledorf.wellprovisioned.data.prefs.DataStoreSettingsRepository
+import com.spockledorf.wellprovisioned.data.sync.FakeGistApi
+import com.spockledorf.wellprovisioned.data.sync.FakeSecretBox
+import com.spockledorf.wellprovisioned.data.sync.GistApi
+import com.spockledorf.wellprovisioned.data.sync.SecretBox
+import com.spockledorf.wellprovisioned.data.sync.SyncCrypto
 import com.spockledorf.wellprovisioned.domain.repository.SettingsRepository
 import dagger.Binds
 import dagger.Module
@@ -61,5 +66,22 @@ abstract class TestSettingsModule {
             val file = File.createTempFile("settings", ".preferences_pb").apply { delete() }
             return PreferenceDataStoreFactory.create { file }
         }
+    }
+}
+
+/** Hilt tests never reach GitHub or the Keystore: an in-memory gist, and fast key derivation. */
+@Module
+@TestInstallIn(components = [SingletonComponent::class], replaces = [SyncModule::class])
+internal abstract class TestSyncModule {
+    @Binds
+    internal abstract fun gistApi(fake: FakeGistApi): GistApi
+
+    @Binds
+    internal abstract fun secretBox(fake: FakeSecretBox): SecretBox
+
+    internal companion object {
+        @Provides
+        @Singleton
+        internal fun syncCrypto(): SyncCrypto = SyncCrypto(iterations = 1_000)
     }
 }
