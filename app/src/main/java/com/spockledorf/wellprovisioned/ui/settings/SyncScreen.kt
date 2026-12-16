@@ -62,6 +62,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -234,14 +235,21 @@ private fun ModeChoice(mode: SyncMode, current: SyncMode, title: Int, summary: I
 
 @Composable
 private fun SecretField(value: String, onChange: (String) -> Unit, label: Int, help: Int?, tag: String, enabled: Boolean) {
+    // The passphrase must match on every device, so it can be checked by eye before it is used.
+    var shown by rememberSaveable { mutableStateOf(false) }
     OutlinedTextField(
         value = value,
         onValueChange = onChange,
         label = { Text(stringResource(label)) },
         supportingText = help?.let { { Text(stringResource(it)) } },
+        trailingIcon = {
+            TextButton(onClick = { shown = !shown }, enabled = enabled) {
+                Text(stringResource(if (shown) R.string.sync_hide else R.string.sync_show))
+            }
+        },
         singleLine = true,
         enabled = enabled,
-        visualTransformation = PasswordVisualTransformation(),
+        visualTransformation = if (shown) VisualTransformation.None else PasswordVisualTransformation(),
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, autoCorrectEnabled = false, imeAction = ImeAction.Next),
         modifier = Modifier
             .fillMaxWidth()

@@ -409,6 +409,8 @@
     <string name="sync_gist_help">Shown on the Sync screen of the device that started syncing.</string>
     <string name="sync_passphrase_label">Passphrase</string>
     <string name="sync_passphrase_confirm_label">Passphrase again</string>
+    <string name="sync_show">Show</string>
+    <string name="sync_hide">Hide</string>
     <string name="sync_passphrase_help">Encrypts your data. Use the same passphrase on every device. It can\'t be recovered, so keep it somewhere safe.</string>
     <string name="sync_start">Start syncing</string>
     <string name="sync_join">Join</string>

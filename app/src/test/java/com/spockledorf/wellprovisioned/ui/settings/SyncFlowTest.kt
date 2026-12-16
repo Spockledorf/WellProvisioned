@@ -1,7 +1,10 @@
 package com.spockledorf.wellprovisioned.ui.settings
 
 import androidx.annotation.StringRes
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasTestTag
@@ -67,6 +70,11 @@ class SyncFlowTest {
 
     private fun waitFor(matcher: SemanticsMatcher) {
         compose.waitUntil(5_000) { compose.onAllNodes(matcher).fetchSemanticsNodes().isNotEmpty() }
+    }
+
+    /** The field shows [value] as typed (InputText always holds it; EditableText is what is drawn). */
+    private fun displays(value: String) = SemanticsMatcher("displays '$value'") {
+        it.config.getOrNull(SemanticsProperties.EditableText)?.text == value
     }
 
     private fun localNames() = runBlocking { backup.snapshot().recipes.map { it.name }.toSet() }
@@ -171,6 +179,16 @@ class SyncFlowTest {
         waitFor(hasText(text(R.string.sync_setup_no_connection)))
         compose.onNodeWithTag(SyncTags.SUBMIT).assertIsDisplayed()
         assertTrue(gist.versions.isEmpty())
+    }
+
+    @Test
+    fun showRevealsTheTypedPassphraseSoItCanBeChecked() {
+        showSyncScreen()
+        type(SyncTags.PASSPHRASE, passphrase)
+        compose.onNodeWithTag(SyncTags.PASSPHRASE).assert(!displays(passphrase))
+        // Token, passphrase, then the passphrase again: each field has its own Show.
+        compose.onAllNodes(hasText(text(R.string.sync_show)) and hasClickAction())[1].performScrollTo().performClick()
+        compose.onNodeWithTag(SyncTags.PASSPHRASE).assert(displays(passphrase))
     }
 
     @Test
