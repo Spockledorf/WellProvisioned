@@ -7,6 +7,7 @@ import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isOn
 import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.junit4.AndroidComposeTestRule
@@ -108,6 +109,8 @@ class CookModeFlowTest {
         val servings = compose.activity.resources.getQuantityString(R.plurals.cook_mode_servings, 8, 8)
         compose.onNodeWithText(servings).assertExists()
         compose.onNodeWithText("2 cups All-purpose flour", substring = true).performClick()
+        // The check goes through the view model, so it shows a moment after the tap.
+        waitFor(hasText("2 cups All-purpose flour", substring = true) and isToggleable() and isOn())
         compose.onNode(hasText("2 cups All-purpose flour", substring = true) and isToggleable()).assertIsOn()
 
         compose.onNodeWithText(text(R.string.cook_mode_begin)).performClick()
