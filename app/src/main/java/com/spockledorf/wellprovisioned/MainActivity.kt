@@ -8,6 +8,7 @@ import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.getValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.spockledorf.wellprovisioned.data.sync.SyncManager
 import com.spockledorf.wellprovisioned.domain.model.ThemeMode
 import com.spockledorf.wellprovisioned.domain.repository.SettingsRepository
 import com.spockledorf.wellprovisioned.ui.navigation.WellProvisionedAppShell
@@ -21,6 +22,9 @@ import kotlinx.coroutines.flow.map
 public class MainActivity : ComponentActivity() {
     @Inject
     internal lateinit var settings: SettingsRepository
+
+    @Inject
+    internal lateinit var sync: SyncManager
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -43,5 +47,16 @@ public class MainActivity : ComponentActivity() {
                 WellProvisionedAppShell(sharedText = shared)
             }
         }
+    }
+
+    // Gist sync (M10), when the user has set it up and left "Sync automatically" on.
+    override fun onStart() {
+        super.onStart()
+        sync.syncInBackground(onStart = true)
+    }
+
+    override fun onStop() {
+        super.onStop()
+        if (!isChangingConfigurations) sync.syncInBackground(onStart = false)
     }
 }

@@ -10,6 +10,7 @@ import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -83,7 +84,9 @@ public class SyncManager @Inject internal constructor(
     }
 
     /** Syncs now. Null on success. */
-    public suspend fun syncNow(): SyncProblem? = attempt {
+    public suspend fun syncNow(): SyncProblem? = attempt { syncWithStoredSetup() }
+
+    private suspend fun syncWithStoredSetup() {
         val config = store.config() ?: throw GistException(SyncProblem.NEEDS_SETUP)
         sync(config)
     }
@@ -95,7 +98,8 @@ public class SyncManager @Inject internal constructor(
         // Turning the screen stops and starts the app quickly; one sync is enough.
         if (onStart && now - lastAutoStart < AUTO_START_GAP_MS) return
         if (onStart) lastAutoStart = now
-        scope.launch { syncNow() }
+        // No connection in the background is normal (the next sync catches up), so it is not shown.
+        scope.launch { attempt(quietWhenOffline = true) { syncWithStoredSetup() } }
     }
 
     public fun setAutoSync(on: Boolean) {
@@ -166,21 +170,28 @@ public class SyncManager @Inject internal constructor(
         return opened.salt to data
     }
 
-    /** Runs [block] alone, off the main thread, and records how it went. */
-    private suspend fun attempt(block: suspend () -> Unit): SyncProblem? = mutex.withLock {
-        state.update { it.copy(isSyncing = true) }
-        val problem = withContext(Dispatchers.IO) {
-            try {
-                block()
-                null
-            } catch (e: GistException) {
-                e.problem
+    /**
+     * Runs [block] alone and off the main thread, in the app's scope so that leaving a screen
+     * cannot stop it halfway (a gist created but not kept), and records how it went.
+     */
+    private suspend fun attempt(quietWhenOffline: Boolean = false, block: suspend () -> Unit): SyncProblem? =
+        scope.async {
+            mutex.withLock {
+                state.update { it.copy(isSyncing = true) }
+                val problem = withContext(Dispatchers.IO) {
+                    try {
+                        block()
+                        null
+                    } catch (e: GistException) {
+                        e.problem
+                    }
+                }
+                val quiet = quietWhenOffline && problem == SyncProblem.NO_CONNECTION
+                if (problem != null && !quiet && store.isSetUp) store.lastProblem = problem
+                state.value = storedStatus().copy(problem = if (quiet) store.lastProblem else problem ?: store.lastProblem)
+                problem
             }
-        }
-        if (problem != null && store.isSetUp) store.lastProblem = problem
-        state.value = storedStatus().copy(problem = problem ?: store.lastProblem.takeIf { store.isSetUp })
-        problem
-    }
+        }.await()
 
     private fun succeeded() {
         store.lastSyncedAt = clock.millis()

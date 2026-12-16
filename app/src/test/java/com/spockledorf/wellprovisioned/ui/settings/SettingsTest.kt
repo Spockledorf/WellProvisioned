@@ -18,6 +18,7 @@ import com.spockledorf.wellprovisioned.data.backup.BackupException
 import com.spockledorf.wellprovisioned.data.backup.BackupFiles
 import com.spockledorf.wellprovisioned.data.backup.BackupManager
 import com.spockledorf.wellprovisioned.data.seed.SampleDataLoader
+import com.spockledorf.wellprovisioned.data.sync.SyncManager
 import com.spockledorf.wellprovisioned.domain.SeedUnits
 import com.spockledorf.wellprovisioned.domain.model.Recipe
 import com.spockledorf.wellprovisioned.domain.model.ThemeMode
@@ -72,6 +73,7 @@ class SettingsTest {
     val folder = TemporaryFolder()
 
     @Inject lateinit var settings: SettingsRepository
+    @Inject lateinit var sync: SyncManager
     @Inject lateinit var recipes: RecipeRepository
     @Inject lateinit var backup: BackupManager
     @Inject lateinit var files: BackupFiles
@@ -149,7 +151,7 @@ class SettingsTest {
     }
 
     private suspend fun backUpThenRestore() {
-        val viewModel = SettingsViewModel(settings, backup, files, sampleData, clock)
+        val viewModel = SettingsViewModel(settings, backup, files, sampleData, clock, sync)
         val events = viewModel.eventFlow
         val uri = Uri.fromFile(File(folder.root, viewModel.backupFileName()))
         recipes.saveRecipe(Recipe(id = "", name = "Tacos")).getOrThrow()

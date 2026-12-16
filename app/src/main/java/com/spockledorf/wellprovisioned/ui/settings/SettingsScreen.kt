@@ -56,6 +56,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.spockledorf.wellprovisioned.R
 import com.spockledorf.wellprovisioned.data.backup.BackupException
+import com.spockledorf.wellprovisioned.data.sync.SyncStatus
 import com.spockledorf.wellprovisioned.domain.cart.MoneyText
 import com.spockledorf.wellprovisioned.domain.model.AppSettings
 import com.spockledorf.wellprovisioned.domain.model.MealSlot
@@ -74,7 +75,7 @@ public object SettingsTags {
 }
 
 @Composable
-public fun SettingsScreen(onBack: () -> Unit, viewModel: SettingsViewModel = hiltViewModel()) {
+public fun SettingsScreen(onBack: () -> Unit, onOpenSync: () -> Unit = {}, viewModel: SettingsViewModel = hiltViewModel()) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
     val resources = LocalResources.current
@@ -126,6 +127,7 @@ public fun SettingsScreen(onBack: () -> Unit, viewModel: SettingsViewModel = hil
             onConfirmRestore = viewModel::confirmRestore,
             onCancelRestore = viewModel::cancelRestore,
             onLoadSample = viewModel::loadSampleData,
+            onOpenSync = onOpenSync,
         ),
     )
 }
@@ -144,6 +146,7 @@ public data class SettingsActions(
     val onConfirmRestore: () -> Unit = {},
     val onCancelRestore: () -> Unit = {},
     val onLoadSample: () -> Unit = {},
+    val onOpenSync: () -> Unit = {},
 )
 
 private enum class SettingsDialog { NONE, WEEK_START, MEALS, UNITS, THEME, SALES_TAX, SAMPLE }
@@ -279,6 +282,11 @@ public fun SettingsContent(
 
             SectionHeader(R.string.settings_section_data)
             Setting(
+                title = stringResource(R.string.settings_sync),
+                summary = syncSummary(state.sync),
+                onClick = actions.onOpenSync,
+            )
+            Setting(
                 title = stringResource(R.string.settings_backup),
                 summary = stringResource(R.string.settings_backup_summary),
                 enabled = !state.isBusy,
@@ -301,6 +309,15 @@ public fun SettingsContent(
             AppVersion()
         }
     }
+}
+
+@Composable
+private fun syncSummary(status: SyncStatus): String = when {
+    !status.isSetUp -> stringResource(R.string.settings_sync_off)
+    status.isSyncing -> stringResource(R.string.sync_working)
+    status.problem != null -> stringResource(R.string.settings_sync_problem)
+    status.lastSyncedAt != null -> stringResource(R.string.settings_sync_on, syncTime(status.lastSyncedAt))
+    else -> stringResource(R.string.settings_sync_never)
 }
 
 @Composable

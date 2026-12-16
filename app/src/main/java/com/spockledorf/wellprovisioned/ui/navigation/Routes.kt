@@ -55,3 +55,7 @@ public data object ShopRoute
 /** Settings, opened from the tabs' menus; not a tab itself. */
 @Serializable
 public data object SettingsRoute
+
+/** Sync (M10), opened from Settings. */
+@Serializable
+public data object SyncRoute

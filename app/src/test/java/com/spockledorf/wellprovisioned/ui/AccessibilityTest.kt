@@ -30,6 +30,8 @@ import com.spockledorf.wellprovisioned.HiltTestActivity
 import com.spockledorf.wellprovisioned.R
 import com.spockledorf.wellprovisioned.data.seed.SampleDataLoader
 import com.spockledorf.wellprovisioned.data.shopping.ShoppingListGenerator
+import com.spockledorf.wellprovisioned.data.sync.FakeGistApi
+import com.spockledorf.wellprovisioned.data.sync.SyncManager
 import com.spockledorf.wellprovisioned.domain.model.MealSlot
 import com.spockledorf.wellprovisioned.domain.model.PantryItem
 import com.spockledorf.wellprovisioned.domain.model.Price
@@ -43,6 +45,7 @@ import com.spockledorf.wellprovisioned.ui.plan.PlanTags
 import com.spockledorf.wellprovisioned.ui.recipes.AddToPlanTags
 import com.spockledorf.wellprovisioned.ui.recipes.CookModeTags
 import com.spockledorf.wellprovisioned.ui.recipes.CookTags
+import com.spockledorf.wellprovisioned.ui.settings.SyncTags
 import com.spockledorf.wellprovisioned.ui.shop.ShopTags
 import com.spockledorf.wellprovisioned.ui.theme.WellProvisionedTheme
 import dagger.hilt.android.testing.HiltAndroidRule
@@ -83,6 +86,7 @@ class AccessibilityTest {
     @Inject lateinit var pantry: PantryRepository
     @Inject lateinit var shopping: ShoppingListRepository
     @Inject lateinit var referenceData: ReferenceDataRepository
+    @Inject lateinit var sync: SyncManager
 
     private val today = LocalDate.now()
     private val problems = mutableListOf<String>()
@@ -222,6 +226,29 @@ class AccessibilityTest {
         compose.onNodeWithText(text(R.string.import_title)).performClick()
         waitFor(hasText(text(R.string.import_text_heading)))
         check("Import recipe")
+        assertTrue("At font scale $fontScale:\n" + problems.joinToString("\n"), problems.isEmpty())
+    }
+
+    @Test
+    @Config(qualifiers = "w320dp-h470dp")
+    fun syncScreenAtNormalFontSize() = syncScreen(fontScale = 1f)
+
+    @Test
+    @Config(qualifiers = "w320dp-h470dp")
+    fun syncScreenAtDoubleFontSize() = syncScreen(fontScale = 2f)
+
+    private fun syncScreen(fontScale: Float) {
+        setShell(fontScale)
+        waitFor(hasText(text(R.string.nav_plan)) and isSelectable())
+        compose.onNodeWithContentDescription(text(R.string.action_more)).performClick()
+        compose.onNodeWithText(text(R.string.settings_open)).performClick()
+        waitFor(hasText(text(R.string.settings_sync)))
+        compose.onNodeWithText(text(R.string.settings_sync)).performScrollTo().performClick()
+        waitFor(hasTestTag(SyncTags.TOKEN))
+        check("Sync setup")
+        runBlocking { sync.createGist(FakeGistApi.TOKEN, "pass phrase one") }
+        waitFor(hasTestTag(SyncTags.GIST_ID))
+        check("Sync on")
         assertTrue("At font scale $fontScale:\n" + problems.joinToString("\n"), problems.isEmpty())
     }
 

@@ -7,6 +7,8 @@ import com.spockledorf.wellprovisioned.data.backup.BackupException
 import com.spockledorf.wellprovisioned.data.backup.BackupFiles
 import com.spockledorf.wellprovisioned.data.backup.BackupManager
 import com.spockledorf.wellprovisioned.data.seed.SampleDataLoader
+import com.spockledorf.wellprovisioned.data.sync.SyncManager
+import com.spockledorf.wellprovisioned.data.sync.SyncStatus
 import com.spockledorf.wellprovisioned.domain.model.AppSettings
 import com.spockledorf.wellprovisioned.domain.model.MealSlot
 import com.spockledorf.wellprovisioned.domain.model.ThemeMode
@@ -35,6 +37,7 @@ public data class SettingsUiState(
     val isBusy: Boolean = false,
     /** A restore file is picked and waits for the user to confirm replacing everything. */
     val pendingRestore: Uri? = null,
+    val sync: SyncStatus = SyncStatus(),
 )
 
 public sealed interface SettingsEvent {
@@ -56,6 +59,7 @@ public class SettingsViewModel @Inject constructor(
     private val files: BackupFiles,
     private val sampleData: SampleDataLoader,
     private val clock: Clock,
+    sync: SyncManager,
 ) : ViewModel() {
 
     private val busy = MutableStateFlow(false)
@@ -65,8 +69,8 @@ public class SettingsViewModel @Inject constructor(
     public val eventFlow: Flow<SettingsEvent> = events.receiveAsFlow()
 
     public val uiState: StateFlow<SettingsUiState> =
-        combine(settings.settings, busy, pendingRestore) { current, isBusy, pending ->
-            SettingsUiState(isLoading = false, settings = current, isBusy = isBusy, pendingRestore = pending)
+        combine(settings.settings, busy, pendingRestore, sync.status) { current, isBusy, pending, syncStatus ->
+            SettingsUiState(isLoading = false, settings = current, isBusy = isBusy, pendingRestore = pending, sync = syncStatus)
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), SettingsUiState())
 
     /** Suggested file name for a new backup, e.g. well-provisioned-2026-12-15.json. */
