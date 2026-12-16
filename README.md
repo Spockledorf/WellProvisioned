@@ -89,7 +89,11 @@ The rules the code follows are in [CLAUDE.md](CLAUDE.md). For example, `domain/`
 | `docs/SHOPPING_LIST_SPEC.md` | How amounts are converted and added up, with worked examples that are tests |
 | `docs/SYNC_SPEC.md` | How sync merges two devices' data, and the encrypted file format, with worked examples that are tests |
 | `docs/SPREADSHEET_ANALYSIS.md` | What the original spreadsheet did and where it fell short (the spreadsheet itself isn't included) |
+| `LICENSE`, `NOTICE` | The Apache 2.0 license, and the attribution notice to keep with copies |
 | `CLAUDE.md`, `STARTER_PROMPT.md` | This app was built with Claude Code. These are its standing instructions and the prompt the project started from |
 
 ## Status
 Done: recipes, the week plan, the shopping list, pantry, cart and prices, servings, cook mode, import, units, backup, and sync between Android devices (milestones M0 to M10 in [docs/PLAN.md](docs/PLAN.md)). Next: M11, an offline web app for iPhone that syncs through the same gist.
+
+## License
+Apache License 2.0: see [LICENSE](LICENSE). You may use, change and share this app, including in your own projects, as long as you keep the copyright and license notices, keep the [NOTICE](NOTICE) file with any copy you pass on, and mark the files you changed.
