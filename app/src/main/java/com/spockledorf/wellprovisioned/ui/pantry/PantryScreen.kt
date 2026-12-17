@@ -224,10 +224,13 @@ private fun PantryRow(item: PantryItem, onEdit: () -> Unit, onDelete: () -> Unit
 }
 
 @Composable
-private fun amountText(item: PantryItem): String = when {
-    item.alwaysHave -> stringResource(R.string.pantry_always_have)
-    item.quantity != null -> QuantityFormatter.format(QuantityLine(item.quantity, item.unit))
-    else -> stringResource(R.string.pantry_some)
+private fun amountText(item: PantryItem): String {
+    val quantity = item.quantity
+    return when {
+        item.alwaysHave -> stringResource(R.string.pantry_always_have)
+        quantity != null -> QuantityFormatter.format(QuantityLine(quantity, item.unit))
+        else -> stringResource(R.string.pantry_some)
+    }
 }
 
 @Composable

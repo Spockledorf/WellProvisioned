@@ -44,6 +44,12 @@ android {
     sourceSets {
         // The repo's seed/ folder is the single source of seed data; ship it as assets.
         getByName("main").assets.srcDir(rootProject.file("seed"))
+        // Test helpers shared with shared/'s tests (seed units, shopping fixtures).
+        getByName("test").kotlin.directories += listOf(
+            "../shared/src/testFixtures/kotlin",
+            "../shared/build/generated/seedFixture/kotlin",
+        )
+        getByName("test").resources.directories += "../shared/src/testFixtures/resources"
     }
     testOptions {
         // Robolectric tests (Room, DataStore, seed assets) read merged resources and assets.
@@ -80,6 +86,7 @@ dependencies {
 
     implementation(libs.androidx.datastore.preferences)
     implementation(libs.kotlinx.serialization.json)
+    implementation(project(":shared"))
 
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)
@@ -112,3 +119,7 @@ dependencies {
 kotlin {
     jvmToolchain(21)
 }
+
+// The app's unit tests compile shared/'s test fixtures, including generated sources; every task
+// that reads unit-test sources (compile, KSP, lint) must run after they are generated.
+tasks.matching { it.name.contains("UnitTest") }.configureEach { dependsOn(":shared:generateSeedFixture") }

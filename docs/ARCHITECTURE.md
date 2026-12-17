@@ -29,7 +29,8 @@ com.spockledorf.wellprovisioned
 ├── WellProvisionedApp.kt        // @HiltAndroidApp
 ├── MainActivity.kt
 ├── di/                          // Hilt modules; NetworkModule (link import, M9) and SyncModule (gist, M10) bind the only network uses
-├── domain/                      // PURE KOTLIN, no android.* imports
+├── domain/                      // In the shared/ module (Kotlin Multiplatform, JVM + JS). PURE KOTLIN, no android.* imports
+│   ├── platform/                // The few JVM-only calls (LocalDate, BigDecimal rounding, UUID, ISO durations) as expect/actual: java.time and BigDecimal on the JVM, hand-written on JS
 │   ├── model/                   // Recipe, Ingredient, Unit, MealSlot, ShoppingItem, ...
 │   ├── quantity/                // Quantity parsing, formatting, unit conversion
 │   ├── cart/                    // Cart totals, estimated tax, prices as typed (M8)
@@ -66,7 +67,7 @@ Rules:
 - UI talks to repositories only through ViewModels. Composables never touch DAOs.
 - Room entities are separate from domain models; map at the repository boundary.
 - IDs are `String` UUIDs (not auto-increment longs), so a future sync feature needs no migration.
-- Dates are `java.time.LocalDate`; never store a date as text in a local format.
+- Dates are `java.time.LocalDate` (in `domain/`, `domain.platform.LocalDate`, the same type on the JVM); never store a date as text in a local format.
 - Money is whole cents in a `Long`, rounded half up (M8). Quantities are `Double` plus a unit, never `Float`.
 
 ## Data flow
@@ -97,14 +98,15 @@ Nested: `RecipeDetail(id)`, `RecipeEditor(id?)`, `SlotEditor(date, slot)`, `Sett
 ## Build, test, run (Windows)
 
 - Android Studio's bundled JDK is fine. Do not require a separate JDK install.
-- From PowerShell: `.\gradlew.bat assembleDebug testDebugUnitTest lint`
-- From Git Bash: `./gradlew assembleDebug testDebugUnitTest lint`
+- From PowerShell: `.\gradlew.bat assembleDebug testDebugUnitTest lint :shared:allTests`
+- From Git Bash: `./gradlew assembleDebug testDebugUnitTest lint :shared:allTests`
+- `shared/` holds `domain/` and its tests (`commonTest`, in `kotlin.test`), which `:shared:allTests` runs on the JVM and on JavaScript in Node.js, so the web app is proven to compute the same as Android. Test data files the JavaScript tests cannot read from disk (the seed units, a saved recipe page) are compiled in by `:shared:generateSeedFixture`. Helpers both test suites use live in `shared/src/testFixtures`.
 - Compose UI tests and Hilt tests run on Robolectric in `src/test`, so `testDebugUnitTest` (and CI) runs them. They use the debug-only `HiltTestActivity` and `TestInstallIn` modules that swap in an in-memory database and a fresh DataStore file.
 - Instrumented tests (`connectedDebugAndroidTest`) need an emulator or device; run them only when asked, and say so if skipped. Nothing needs them at the moment: the Room migration test runs on Robolectric with the unit tests, building old versions from the exported schema JSON.
 
 ## CI
 
-GitHub Actions on push and pull request: set up JDK, run `assembleDebug`, `testDebugUnitTest`, `lint`. Cache Gradle. No secrets needed. Do not add signing keys to the repo.
+GitHub Actions on push and pull request: set up JDK, run `assembleDebug`, `testDebugUnitTest`, `lint`, `:shared:allTests`. `pages.yml` publishes the web app to GitHub Pages. Cache Gradle. No secrets needed. Do not add signing keys to the repo.
 
 ## Security and privacy
 - The network is used for two things only, and everything else works with no service or internet.

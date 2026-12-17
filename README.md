@@ -50,7 +50,7 @@ The steps above make a **debug build**, which is fine for your own phone. To sha
 - **Name:** `app_name` in `app/src/main/res/values/strings.xml`. All the text the app shows is in that file.
 - **Aisles, categories and units:** `seed/reference_data.json`. The app loads it on first run, so reinstall the app, or clear its data, to see changes there.
 - **Sample recipes and week:** `seed/sample_recipes.json` and `seed/sample_week.json`, loaded only when you tap "Load sample recipes and week".
-- **Defaults:** the sales tax percentage is `DEFAULT_SALES_TAX_PERCENT` in `domain/model/Settings.kt`. Units, week start, the meals shown and the theme are set in the app's Settings.
+- **Defaults:** the sales tax percentage is `DEFAULT_SALES_TAX_PERCENT` in `shared/src/commonMain/kotlin/.../domain/model/Settings.kt`. Units, week start, the meals shown and the theme are set in the app's Settings.
 - **Sync's name on GitHub:** the app identifies itself to GitHub as `WellProvisioned-Android` (`USER_AGENT` in `data/sync/GistApi.kt`). Change it if you ship your own version.
 
 ## Sync between devices
@@ -72,16 +72,17 @@ Kotlin, Jetpack Compose with Material 3, Room, Hilt, Navigation Compose, DataSto
 Check everything (build, unit tests, lint) before committing:
 
 ```
-./gradlew assembleDebug testDebugUnitTest lint
+./gradlew assembleDebug testDebugUnitTest lint :shared:allTests
 ```
 
-The tests run on your computer, with no phone or emulator needed: the screens are tested with Compose UI tests under Robolectric, and the database migrations have tests too. GitHub Actions runs the same checks on every push to `main` and on pull requests ([.github/workflows/ci.yml](.github/workflows/ci.yml)).
+The tests run on your computer, with no phone or emulator needed. `:shared:allTests` runs the rules' tests twice, on the JVM and on JavaScript (Gradle downloads Node.js for that), so the web app computes exactly what Android does. In the app, the screens are tested with Compose UI tests under Robolectric, and the database migrations have tests too. GitHub Actions runs the same checks on every push to `main` and on pull requests ([.github/workflows/ci.yml](.github/workflows/ci.yml)).
 
 The rules the code follows are in [CLAUDE.md](CLAUDE.md). For example, `domain/` is plain Kotlin with no Android imports, every database change gets a migration and a test, and the shopping list and sync rules are written as worked examples in `docs/` that the tests check.
 
 | Path | What it is |
 |---|---|
-| `app/` | The Android app: `domain/` (rules, plain Kotlin), `data/` (database, files, sync), `ui/` (screens), `di/` (Hilt) |
+| `app/` | The Android app: `data/` (database, files, sync), `ui/` (screens), `di/` (Hilt) |
+| `shared/` | The rules (`domain/`): amounts, units, the shopping list, sync merging. Plain Kotlin, built for Android and for the browser, with tests run on both |
 | `seed/` | Units, aisles and categories loaded on first run, plus the sample recipes and week |
 | `docs/PLAN.md` | Goals, scope, screens, and milestones with checkboxes |
 | `docs/ARCHITECTURE.md` | Package layout, data flow, CI, and the privacy and network rules |
