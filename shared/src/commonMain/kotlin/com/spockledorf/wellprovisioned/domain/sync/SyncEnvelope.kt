@@ -33,6 +33,9 @@ public data class SyncEnvelope(
 /** The sync file's fixed parameters. Changing one needs a new [VERSION]. */
 public object SyncFormat {
     public const val FORMAT: String = "well-provisioned-sync"
+
+    /** The file's name in the gist. */
+    public const val FILE_NAME: String = "well-provisioned-sync.json"
     public const val VERSION: Int = 1
     public const val ITERATIONS: Int = 600_000
     public const val MIN_ITERATIONS: Int = 1_000

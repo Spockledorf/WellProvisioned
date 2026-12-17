@@ -1,8 +1,8 @@
-package com.spockledorf.wellprovisioned.data.sync
+package com.spockledorf.wellprovisioned.domain.sync
 
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNull
-import org.junit.Test
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNull
 
 /** Reading the Gist API's answers, and gist ids typed or pasted by the user. */
 class GistJsonTest {

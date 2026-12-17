@@ -3,8 +3,8 @@ package com.spockledorf.wellprovisioned.ui.settings
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.spockledorf.wellprovisioned.data.sync.SyncManager
-import com.spockledorf.wellprovisioned.data.sync.SyncProblem
 import com.spockledorf.wellprovisioned.data.sync.SyncStatus
+import com.spockledorf.wellprovisioned.domain.sync.SyncProblem
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableStateFlow

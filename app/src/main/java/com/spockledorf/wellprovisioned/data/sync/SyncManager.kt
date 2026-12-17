@@ -3,10 +3,13 @@ package com.spockledorf.wellprovisioned.data.sync
 import android.util.Log
 import com.spockledorf.wellprovisioned.data.backup.BackupManager
 import com.spockledorf.wellprovisioned.di.ApplicationScope
-import com.spockledorf.wellprovisioned.domain.backup.BackupChecks
-import com.spockledorf.wellprovisioned.domain.backup.BackupException
 import com.spockledorf.wellprovisioned.domain.backup.BackupFile
-import com.spockledorf.wellprovisioned.domain.sync.SyncMerge
+import com.spockledorf.wellprovisioned.domain.sync.GistException
+import com.spockledorf.wellprovisioned.domain.sync.GistFile
+import com.spockledorf.wellprovisioned.domain.sync.GistIds
+import com.spockledorf.wellprovisioned.domain.sync.GistSync
+import com.spockledorf.wellprovisioned.domain.sync.SyncProblem
+import com.spockledorf.wellprovisioned.domain.sync.SyncSide
 import java.time.Clock
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -22,20 +25,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
-
-/** Why a sync, or setting sync up, did not work. Nothing is changed when one of these happens. */
-public enum class SyncProblem {
-    NO_CONNECTION,
-    TOKEN_REFUSED,
-    GIST_NOT_FOUND,
-    WRONG_PASSPHRASE,
-    NOT_A_SYNC_FILE,
-    NEWER_VERSION,
-
-    /** This device can no longer open its stored token and passphrase: set sync up again. */
-    NEEDS_SETUP,
-    FAILED,
-}
 
 /** What the Sync screen and the Settings row show. */
 public data class SyncStatus(
@@ -129,61 +118,51 @@ public class SyncManager @Inject internal constructor(
     }
 
     private suspend fun sync(config: SyncConfig) {
-        var remoteGist = api.read(config.token, config.gistId)
-        val opened = openRemote(remoteGist, config.passphrase)
-        var remote = opened.second
-        val salt = opened.first
-        var base = store.readBase()
-        repeat(MAX_ROUNDS) {
-            val local = backup.snapshot()
-            val merged = SyncMerge.merge(base, local, remote)
-            if (!BackupChecks.isConsistent(merged)) throw GistException(SyncProblem.FAILED)
-            val content = SyncMerge.syncContent(merged)
-            // Step 3: replace local data, unless it was edited meanwhile (then merge again).
-            if (content != SyncMerge.syncContent(local) && !backup.replaceIfUnchanged(local, merged)) return@repeat
-            // Step 4: upload, unless the gist already holds exactly this.
-            if (content != SyncMerge.syncContent(remote)) {
-                val uploaded = api.update(config.token, config.gistId, crypto.encrypt(backup.encode(merged), config.passphrase, salt))
-                // Our upload must be the newest version, or it was not recorded: stop, nothing is lost.
-                if (uploaded.version == remoteGist.version) throw GistException(SyncProblem.FAILED)
-                // Versions newer than the one we downloaded, other than ours, came from another device
-                // uploading at the same moment: merge the newest of them in, against what we downloaded.
-                // (GitHub lists the newest 30 versions; ours and the one downloaded seconds ago are among them.)
-                val downloadedAt = uploaded.history.indexOf(remoteGist.version)
-                if (downloadedAt > 1) {
-                    base = remote
-                    remote = openRemote(api.read(config.token, config.gistId, uploaded.history[1]), config.passphrase).second
-                    remoteGist = uploaded
-                    return@repeat
-                }
-            }
-            store.writeBase(merged)
-            succeeded()
-            return
-        }
-        throw GistException(SyncProblem.FAILED)
+        GistSync.sync(Side(config))
+        succeeded()
     }
 
-    /** Decrypts and checks the gist's file: its salt, and the data. */
-    private fun openRemote(gist: GistFile, passphrase: String): Pair<ByteArray, BackupFile> {
-        val content = gist.content ?: throw GistException(SyncProblem.NOT_A_SYNC_FILE)
-        val opened = try {
-            crypto.decrypt(content, passphrase)
-        } catch (e: SyncCryptoException) {
-            throw GistException(
-                when (e.reason) {
-                    SyncCryptoException.Reason.NOT_A_SYNC_FILE -> SyncProblem.NOT_A_SYNC_FILE
-                    SyncCryptoException.Reason.NEWER_VERSION -> SyncProblem.NEWER_VERSION
-                    SyncCryptoException.Reason.WRONG_PASSPHRASE -> SyncProblem.WRONG_PASSPHRASE
-                },
-            )
+    /** Decrypts and checks the gist's file (proves the token, gist and passphrase on connecting). */
+    private suspend fun openRemote(gist: GistFile, passphrase: String) {
+        GistSync.open(Side(SyncConfig(gist.gistId, "", passphrase)), gist)
+    }
+
+    /** This device, as [GistSync] sees it: Room through [backup], [crypto], and the gist through [api]. */
+    private inner class Side(private val config: SyncConfig) : SyncSide {
+        private var salt: ByteArray? = null
+
+        override suspend fun read(version: String?): GistFile = api.read(config.token, config.gistId, version)
+
+        override suspend fun upload(content: String): GistFile = api.update(config.token, config.gistId, content)
+
+        override suspend fun decrypt(content: String): String {
+            val opened = try {
+                crypto.decrypt(content, config.passphrase)
+            } catch (e: SyncCryptoException) {
+                throw GistException(
+                    when (e.reason) {
+                        SyncCryptoException.Reason.NOT_A_SYNC_FILE -> SyncProblem.NOT_A_SYNC_FILE
+                        SyncCryptoException.Reason.NEWER_VERSION -> SyncProblem.NEWER_VERSION
+                        SyncCryptoException.Reason.WRONG_PASSPHRASE -> SyncProblem.WRONG_PASSPHRASE
+                    },
+                )
+            }
+            // The first file opened gives the salt, kept for every upload of this sync (as before).
+            if (salt == null) salt = opened.salt
+            return opened.text
         }
-        val data = try {
-            backup.decode(opened.text)
-        } catch (e: BackupException) {
-            throw GistException(if (e.reason == BackupException.Reason.NEWER_VERSION) SyncProblem.NEWER_VERSION else SyncProblem.NOT_A_SYNC_FILE)
-        }
-        return opened.salt to data
+
+        override suspend fun encrypt(text: String): String =
+            crypto.encrypt(text, config.passphrase, salt ?: throw GistException(SyncProblem.FAILED))
+
+        override suspend fun snapshot(): BackupFile = backup.snapshot()
+
+        override suspend fun replaceIfUnchanged(expected: BackupFile, replacement: BackupFile): Boolean =
+            backup.replaceIfUnchanged(expected, replacement)
+
+        override suspend fun readBase(): BackupFile? = store.readBase()
+
+        override suspend fun writeBase(file: BackupFile) = store.writeBase(file)
     }
 
     /**
@@ -233,7 +212,6 @@ public class SyncManager @Inject internal constructor(
 
     private companion object {
         const val TAG = "WellProvisionedSync"
-        const val MAX_ROUNDS = 4
         const val AUTO_START_GAP_MS = 10_000L
     }
 }

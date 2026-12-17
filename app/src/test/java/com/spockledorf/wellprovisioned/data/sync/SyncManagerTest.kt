@@ -8,6 +8,7 @@ import com.spockledorf.wellprovisioned.domain.backup.BackupRecipe
 import com.spockledorf.wellprovisioned.domain.model.Recipe
 import com.spockledorf.wellprovisioned.domain.model.newId
 import com.spockledorf.wellprovisioned.domain.repository.RecipeRepository
+import com.spockledorf.wellprovisioned.domain.sync.SyncProblem
 import dagger.hilt.android.testing.HiltAndroidRule
 import dagger.hilt.android.testing.HiltAndroidTest
 import dagger.hilt.android.testing.HiltTestApplication

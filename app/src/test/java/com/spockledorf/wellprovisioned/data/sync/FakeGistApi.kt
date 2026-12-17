@@ -1,5 +1,8 @@
 package com.spockledorf.wellprovisioned.data.sync
 
+import com.spockledorf.wellprovisioned.domain.sync.GistException
+import com.spockledorf.wellprovisioned.domain.sync.GistFile
+import com.spockledorf.wellprovisioned.domain.sync.SyncProblem
 import javax.inject.Inject
 import javax.inject.Singleton
 

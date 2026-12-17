@@ -69,9 +69,9 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.spockledorf.wellprovisioned.R
-import com.spockledorf.wellprovisioned.data.sync.GistIds
-import com.spockledorf.wellprovisioned.data.sync.SyncProblem
 import com.spockledorf.wellprovisioned.data.sync.SyncStatus
+import com.spockledorf.wellprovisioned.domain.sync.GistIds
+import com.spockledorf.wellprovisioned.domain.sync.SyncProblem
 import com.spockledorf.wellprovisioned.ui.theme.WellProvisionedTheme
 import kotlinx.coroutines.launch
 
