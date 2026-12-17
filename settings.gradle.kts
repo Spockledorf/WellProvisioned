@@ -46,3 +46,4 @@ dependencyResolutionManagement {
 rootProject.name = "WellProvisioned"
 include(":app")
 include(":shared")
+include(":web")

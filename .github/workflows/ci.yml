@@ -1,13 +1,13 @@
 name: CI
 
 # Public repo on GitHub Free: standard runners are free here, but keep runs few and
-# short: push builds only main (pull requests cover other branches); docs and the web spike skip it.
+# short: push builds only main (pull requests cover other branches); docs skip it.
 on:
   push:
     branches: [main]
-    paths-ignore: ["**.md", "docs/**", "spike/**", ".github/workflows/pages.yml"]
+    paths-ignore: ["**.md", "docs/**", ".github/workflows/pages.yml"]
   pull_request:
-    paths-ignore: ["**.md", "docs/**", "spike/**", ".github/workflows/pages.yml"]
+    paths-ignore: ["**.md", "docs/**", ".github/workflows/pages.yml"]
 
 permissions:
   contents: read
@@ -35,9 +35,10 @@ jobs:
         uses: gradle/actions/setup-gradle@v6
 
       # AGP downloads any missing SDK platform (compileSdk 37.2) itself.
-      # :shared:allTests runs the domain tests on the JVM and on JavaScript (Node.js).
+      # :shared:allTests runs the domain tests on the JVM and on JavaScript (Node.js);
+      # :web:allTests the iPhone web app's tests (Node.js, with its Web Crypto).
       - name: Build, unit tests, lint
-        run: ./gradlew assembleDebug testDebugUnitTest lint :shared:allTests --stacktrace
+        run: ./gradlew assembleDebug testDebugUnitTest lint :shared:allTests :web:allTests --stacktrace
 
       # Artifacts count against the free 500 MB storage: upload only when something failed.
       - name: Upload test and lint reports

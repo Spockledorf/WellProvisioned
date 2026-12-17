@@ -63,6 +63,24 @@ com.spockledorf.wellprovisioned
     └── settings/
 ```
 
+The iPhone web app (M11) is the `web/` module, package `com.spockledorf.wellprovisioned.web`: Kotlin/JS writing plain HTML, using `shared/` for every rule.
+
+```
+web/src/jsMain/
+├── kotlin/.../web/
+│   ├── Main.kt          // entry point; registers the service worker
+│   ├── WebApp.kt        // the page: tabs, plan, list, sync; rebuilt from the data on each change
+│   ├── Views.kt         // what the screens show, from backup rows, with domain/ (tested in Node)
+│   ├── WebSync.kt       // AppData (the data as backup JSON) and WebSync (join, sync, turn off) on GistSync
+│   ├── WebCrypto.kt     // the sync file with Web Crypto and CompressionStream; same checks as SyncCrypto
+│   ├── GistClient.kt    // the Gist API with fetch
+│   ├── KeyValues.kt     // IndexedDB (and an in-memory version for tests)
+│   └── Strings.kt       // the text, worded as strings.xml
+└── resources/           // index.html (with its Content-Security-Policy), styles.css, sw.js, manifest, icons
+```
+
+The web app keeps its whole data set as one backup file (DATA_MODEL.md) in IndexedDB, so sync merges it directly; it is small enough to rewrite whole on each change.
+
 Rules:
 - `domain` has **no Android or Room imports**. This keeps the shopping-list engine fast to test on the JVM.
 - UI talks to repositories only through ViewModels. Composables never touch DAOs.
@@ -99,19 +117,20 @@ Nested: `RecipeDetail(id)`, `RecipeEditor(id?)`, `SlotEditor(date, slot)`, `Sett
 ## Build, test, run (Windows)
 
 - Android Studio's bundled JDK is fine. Do not require a separate JDK install.
-- From PowerShell: `.\gradlew.bat assembleDebug testDebugUnitTest lint :shared:allTests`
-- From Git Bash: `./gradlew assembleDebug testDebugUnitTest lint :shared:allTests`
+- From PowerShell: `.\gradlew.bat assembleDebug testDebugUnitTest lint :shared:allTests :web:allTests`
+- From Git Bash: `./gradlew assembleDebug testDebugUnitTest lint :shared:allTests :web:allTests`
 - `shared/` holds `domain/` and its tests (`commonTest`, in `kotlin.test`), which `:shared:allTests` runs on the JVM and on JavaScript in Node.js, so the web app is proven to compute the same as Android. Test data files the JavaScript tests cannot read from disk (the seed units, a saved recipe page) are compiled in by `:shared:generateSeedFixture`. Helpers both test suites use live in `shared/src/testFixtures`.
 - Compose UI tests and Hilt tests run on Robolectric in `src/test`, so `testDebugUnitTest` (and CI) runs them. They use the debug-only `HiltTestActivity` and `TestInstallIn` modules that swap in an in-memory database and a fresh DataStore file.
 - Instrumented tests (`connectedDebugAndroidTest`) need an emulator or device; run them only when asked, and say so if skipped. Nothing needs them at the moment: the Room migration test runs on Robolectric with the unit tests, building old versions from the exported schema JSON.
 
 ## CI
 
-GitHub Actions on push and pull request: set up JDK, run `assembleDebug`, `testDebugUnitTest`, `lint`, `:shared:allTests`. `pages.yml` publishes the web app to GitHub Pages. Cache Gradle. No secrets needed. Do not add signing keys to the repo.
+GitHub Actions on push and pull request: set up JDK, run `assembleDebug`, `testDebugUnitTest`, `lint`, `:shared:allTests`, `:web:allTests`. `pages.yml` builds `:web:site` and publishes it to GitHub Pages when `web/` or the code it uses changes. Cache Gradle. No secrets needed. Do not add signing keys to the repo.
 
 ## Security and privacy
 - The network is used for two things only, and everything else works with no service or internet.
-- Gist sync (M10), only once the user has set it up: HTTPS to `api.github.com` (and, for a file over 1 MB, the gist's raw URL on `gist.githubusercontent.com`, fetched without the token) through the platform HTTP client behind `GistApi`, so tests use a fake. 20-second timeouts, a 20 MB cap, no redirects. The gist file is AES-256-GCM encrypted with a passphrase-derived key (`javax.crypto`, no new library), so GitHub only stores ciphertext. The token and passphrase are sealed with an Android Keystore key, kept out of backups and device transfer, and never logged; a failed sync logs only the exception's type. Merge rules are in `domain/sync` and `data/sync/SyncMerge`, specified in `docs/SYNC_SPEC.md`. M11 moves `domain/` into a Kotlin Multiplatform `shared` module for the iPhone web app; see PLAN.md.
+- Gist sync (M10), only once the user has set it up: HTTPS to `api.github.com` (and, for a file over 1 MB, the gist's raw URL on `gist.githubusercontent.com`, fetched without the token) through the platform HTTP client behind `GistApi`, so tests use a fake. 20-second timeouts, a 20 MB cap, no redirects. The gist file is AES-256-GCM encrypted with a passphrase-derived key (`javax.crypto`, no new library), so GitHub only stores ciphertext. The token and passphrase are sealed with an Android Keystore key, kept out of backups and device transfer, and never logged; a failed sync logs only the exception's type. Merge rules and the sync steps (`GistSync`) are in `domain/sync` in `shared/`, specified in `docs/SYNC_SPEC.md`, and run unchanged in the iPhone web app.
+- The iPhone web app (M11) uses the same two hosts for sync and nothing else; its Content-Security-Policy allows only them (`connect-src`), and the service worker caches only the app's own files. It sends no cookies, no referrer and no User-Agent of its own. The token is kept in IndexedDB, which the browser cannot protect like the Keystore (the Sync screen says so); the passphrase is not kept at all: only a non-extractable AES key derived from it, which the page can use but not read.
 - "Import from link" (M9), when the user taps it. One HTTPS GET of that page with the platform HTTP client (no new library), a timeout and a size limit (2 MB read; http links are asked for over https; cleartext traffic is off); the page's schema.org Recipe data is read and nothing else is sent or kept. The fetcher sits behind `RecipeFetcher` so tests use a saved page and never the network. Everything else works with no service or internet; with no connection the import says so and suggests pasting the text instead.
 - No analytics or third-party SDKs.
 - Never commit `local.properties`, keystores, or `google-services.json` with real keys.

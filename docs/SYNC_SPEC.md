@@ -93,4 +93,5 @@ Nothing is uploaded when nothing changed, so opening the app does not add gist r
 - Key: PBKDF2-HMAC-SHA256(passphrase as UTF-8, salt, iterations, 256 bits). The salt is made once, when the gist is created, and kept; the nonce is new for every upload.
 - Associated data: the ASCII bytes `well-provisioned-sync/1`, so the header cannot be swapped onto another file.
 - A wrong passphrase fails the GCM tag check: "wrong passphrase", nothing changed.
-- The web app (M11) reads and writes the same format with the Web Crypto API and `CompressionStream`. `SyncCryptoTest` holds a fixed file that both must decrypt.
+- The web app (M11) reads and writes the same format with the Web Crypto API and `CompressionStream` (`web/.../WebCrypto.kt`), and runs the same steps (`GistSync` in `shared/`). Two fixed files prove the two agree: one made with Web Crypto, which Android's `SyncCryptoTest` opens, and one made by Android's `SyncCrypto`, which the web app's `WebCryptoTest` opens.
+- The web app keeps no passphrase: on joining it derives the key from the passphrase and the gist's salt, and keeps that key (a non-extractable Web Crypto key) with the salt and round count. A file sealed with another salt (the gist was made again) needs the passphrase again ("set sync up again").

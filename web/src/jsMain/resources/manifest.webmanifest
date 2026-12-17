@@ -1,6 +1,7 @@
 {
-  "name": "Well Provisioned (Compose test)",
-  "short_name": "WP Compose",
+  "name": "Well Provisioned",
+  "short_name": "Provisioned",
+  "description": "Plan the week. Stock the galley.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

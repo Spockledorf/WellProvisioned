@@ -14,9 +14,9 @@ Android meal-planning and grocery-list app. Replaces a spreadsheet: recipes, the
 Kotlin, Jetpack Compose + Material 3, MVVM with `StateFlow`, Navigation Compose, Hilt, Room, DataStore, kotlinx.serialization. Min SDK 26. Package `com.spockledorf.wellprovisioned`. Use latest stable versions via the Gradle version catalog; take versions from the Android Studio-generated project, never invent them.
 
 ## Commands (Windows)
-- PowerShell: `.\gradlew.bat assembleDebug testDebugUnitTest lint :shared:allTests`
-- Git Bash: `./gradlew assembleDebug testDebugUnitTest lint :shared:allTests`
-- `:shared:allTests` runs the domain tests on the JVM and on JavaScript (Node.js, downloaded by Gradle); `testDebugUnitTest` does not run them.
+- PowerShell: `.\gradlew.bat assembleDebug testDebugUnitTest lint :shared:allTests :web:allTests`
+- Git Bash: `./gradlew assembleDebug testDebugUnitTest lint :shared:allTests :web:allTests`
+- `:shared:allTests` runs the domain tests on the JVM and on JavaScript (Node.js, downloaded by Gradle); `testDebugUnitTest` does not run them. `:web:allTests` runs the iPhone web app's tests in Node.js; `:web:site` builds the site GitHub Pages serves.
 - Instrumented tests need an emulator or device. Run `connectedDebugAndroidTest` only when asked; otherwise say they were not run.
 - Use Android Studio's JDK. Do not ask the user to install another. Gradle 9.9.4 runs on Studio's bundled Java 25 or on the Java 21 Studio downloaded (`%USERPROFILE%\.jdks\jbr-21.0.13.1`). Compilation uses a Java 21 toolchain, which Gradle finds there automatically.
 - No Gradle daemon toolchain (`gradle-daemon-jvm.properties`): it would need a JDK-download plugin, and the build doesn't need it.

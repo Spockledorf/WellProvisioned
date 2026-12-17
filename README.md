@@ -64,6 +64,14 @@ A device sends its changes and picks up the other device's when it syncs: when y
 
 When a token expires, make a new one the same way and use Change token on each device. The passphrase can't be recovered: if you lose it, turn sync off on each device (your data stays) and start again with a new one. The token can read and change all your gists, so the app keeps it encrypted on the phone, leaves it out of backups, and uses it only for the sync gist. Delete the token on GitHub to cut off access at any time.
 
+### On an iPhone
+There is no native iPhone app; instead, a web app that syncs through the same gist and works offline once opened: https://spockledorf.github.io/WellProvisioned/ (if you fork this repository, enable GitHub Pages with "GitHub Actions" as the source and it publishes your own copy).
+
+1. Open the link in Safari (or Chrome), then Share → **Add to Home Screen**. Open it from the home screen from then on.
+2. Sync tab: paste a token, the gist ID from the Android phone, and the same passphrase, then Join.
+
+This first version shows the plan and the shopping list; editing on the iPhone comes next. The phone keeps the token in the browser's storage for the site, which can't protect it as well as Android's Keystore; it doesn't keep the passphrase, only a key made from it that the page can't read back. Deleting the site's data in Safari's settings removes both.
+
 How the merge and the encryption work: [docs/SYNC_SPEC.md](docs/SYNC_SPEC.md).
 
 ## Develop
@@ -72,7 +80,7 @@ Kotlin, Jetpack Compose with Material 3, Room, Hilt, Navigation Compose, DataSto
 Check everything (build, unit tests, lint) before committing:
 
 ```
-./gradlew assembleDebug testDebugUnitTest lint :shared:allTests
+./gradlew assembleDebug testDebugUnitTest lint :shared:allTests :web:allTests
 ```
 
 The tests run on your computer, with no phone or emulator needed. `:shared:allTests` runs the rules' tests twice, on the JVM and on JavaScript (Gradle downloads Node.js for that), so the web app computes exactly what Android does. In the app, the screens are tested with Compose UI tests under Robolectric, and the database migrations have tests too. GitHub Actions runs the same checks on every push to `main` and on pull requests ([.github/workflows/ci.yml](.github/workflows/ci.yml)).
@@ -82,7 +90,8 @@ The rules the code follows are in [CLAUDE.md](CLAUDE.md). For example, `domain/`
 | Path | What it is |
 |---|---|
 | `app/` | The Android app: `data/` (database, files, sync), `ui/` (screens), `di/` (Hilt) |
-| `shared/` | The rules (`domain/`): amounts, units, the shopping list, sync merging. Plain Kotlin, built for Android and for the browser, with tests run on both |
+| `shared/` | The rules (`domain/`): amounts, units, the shopping list, sync merging and steps. Plain Kotlin, built for Android and for the browser, with tests run on both |
+| `web/` | The iPhone web app: plain HTML from Kotlin/JS, using `shared/`. Published to GitHub Pages by [.github/workflows/pages.yml](.github/workflows/pages.yml) |
 | `seed/` | Units, aisles and categories loaded on first run, plus the sample recipes and week |
 | `docs/PLAN.md` | Goals, scope, screens, and milestones with checkboxes |
 | `docs/ARCHITECTURE.md` | Package layout, data flow, CI, and the privacy and network rules |
@@ -94,7 +103,7 @@ The rules the code follows are in [CLAUDE.md](CLAUDE.md). For example, `domain/`
 | `CLAUDE.md`, `STARTER_PROMPT.md` | This app was built with Claude Code. These are its standing instructions and the prompt the project started from |
 
 ## Status
-Done: recipes, the week plan, the shopping list, pantry, cart and prices, servings, cook mode, import, units, backup, and sync between Android devices (milestones M0 to M10 in [docs/PLAN.md](docs/PLAN.md)). Next: M11, an offline web app for iPhone that syncs through the same gist.
+Done: recipes, the week plan, the shopping list, pantry, cart and prices, servings, cook mode, import, units, backup, and sync between Android devices (milestones M0 to M10 in [docs/PLAN.md](docs/PLAN.md)). In progress: M11, an offline web app for iPhone that syncs through the same gist; its first version shows the plan and the list.
 
 ## License
 Apache License 2.0: see [LICENSE](LICENSE). You may use, change and share this app, including in your own projects, as long as you keep the copyright and license notices, keep the [NOTICE](NOTICE) file with any copy you pass on, and mark the files you changed.

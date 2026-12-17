@@ -1,0 +1,70 @@
+/* Well Provisioned, iPhone web app. The phone's own fonts, sizes (Dynamic Type) and light or dark mode. */
+:root {
+  color-scheme: light dark;
+  --accent: #2E5E4E; --bg: #F4EFE2; --card: #fffdf7; --fg: #1d1d1b; --muted: #5b5b55; --line: #d9d2c0;
+  --problem: #b3261e; --tab-h: 64px;
+}
+@media (prefers-color-scheme: dark) {
+  :root { --accent: #8CC7B1; --bg: #161a18; --card: #1f2522; --fg: #ecebe6; --muted: #b4b6b0; --line: #3a423e; --problem: #f2b8b5; }
+}
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0; font: -apple-system-body; font-family: -apple-system, system-ui, sans-serif; line-height: 1.4;
+  background: var(--bg); color: var(--fg);
+}
+header {
+  position: sticky; top: 0; z-index: 1; background: var(--bg);
+  padding: calc(env(safe-area-inset-top) + 8px) 16px 8px; border-bottom: 1px solid var(--line);
+}
+h1 { margin: 0; font-size: 1.6rem; color: var(--accent); }
+h2 { font-size: 1.1rem; margin: 1.4rem 0 .4rem; }
+h3 { font-size: 1rem; margin: 0 0 .4rem; }
+main { padding: 8px 16px calc(var(--tab-h) + env(safe-area-inset-bottom) + 24px); max-width: 40rem; margin: 0 auto; }
+nav#tabs {
+  position: fixed; bottom: 0; left: 0; right: 0; display: flex; background: var(--card);
+  border-top: 1px solid var(--line); padding-bottom: env(safe-area-inset-bottom);
+}
+nav#tabs button {
+  flex: 1; min-height: var(--tab-h); background: none; border: 0; border-radius: 0; color: var(--muted);
+  font: inherit; font-weight: 600;
+}
+nav#tabs button[aria-current="page"] { color: var(--accent); box-shadow: inset 0 3px 0 var(--accent); }
+button {
+  font: inherit; min-height: 44px; padding: 0 18px; border-radius: 22px; border: 1px solid var(--accent);
+  background: transparent; color: var(--accent); cursor: pointer;
+}
+button.primary { background: var(--accent); color: var(--bg); font-weight: 600; }
+button.danger { border-color: var(--problem); color: var(--problem); margin-top: 1.5rem; }
+button.icon { width: 44px; padding: 0; font-size: 1.5rem; line-height: 1; }
+button.text { border: 0; padding: 0 4px; text-decoration: underline; }
+button:disabled { opacity: .55; }
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.week-bar { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 8px; }
+.week-bar h2 { margin: 0; text-align: center; flex: 1; }
+.day, .aisle, .empty { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; margin: 12px 0; }
+.day.today { border-color: var(--accent); border-width: 2px; }
+ul { list-style: none; margin: 0; padding: 0; }
+.slots li { display: flex; gap: 12px; padding: 6px 0; border-top: 1px solid var(--line); }
+.slots li:first-child { border-top: 0; }
+.slot { color: var(--muted); min-width: 6.5em; }
+.entry.none { color: var(--muted); }
+.aisle h2 { margin: 0 0 .3rem; }
+.items li { display: flex; gap: 10px; align-items: baseline; padding: 8px 0; border-top: 1px solid var(--line); min-height: 44px; }
+.items li:first-child { border-top: 0; }
+.mark { display: inline-block; width: 1.4em; height: 1.4em; border: 2px solid var(--accent); border-radius: 4px; text-align: center; line-height: 1.2; flex: none; color: var(--accent); }
+.items li.bought > span:nth-child(2) { text-decoration: line-through; color: var(--muted); }
+details summary { min-height: 44px; padding: 10px 0; font-weight: 600; cursor: pointer; }
+.summary, .status, .note, .help { color: var(--muted); }
+.note { font-size: .9em; margin-top: 1.5rem; }
+.problem { color: var(--problem); font-weight: 600; }
+.notice { color: var(--accent); font-weight: 600; }
+.gist-id { font-family: ui-monospace, monospace; font-size: 1.1em; user-select: all; }
+form.join { display: flex; flex-direction: column; gap: 14px; margin-top: 1rem; }
+.field label { display: block; font-weight: 600; margin-bottom: 4px; }
+.field input {
+  width: 100%; font: inherit; font-size: max(1rem, 16px); padding: 10px 12px; min-height: 44px;
+  border-radius: 8px; border: 1px solid var(--muted); background: var(--card); color: var(--fg);
+}
+.help { font-size: .9em; margin: 4px 0 0; }
+.visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
