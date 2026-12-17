@@ -55,8 +55,8 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.spockledorf.wellprovisioned.R
-import com.spockledorf.wellprovisioned.data.backup.BackupException
 import com.spockledorf.wellprovisioned.data.sync.SyncStatus
+import com.spockledorf.wellprovisioned.domain.backup.BackupException
 import com.spockledorf.wellprovisioned.domain.cart.MoneyText
 import com.spockledorf.wellprovisioned.domain.model.AppSettings
 import com.spockledorf.wellprovisioned.domain.model.MealSlot

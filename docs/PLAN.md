@@ -192,7 +192,7 @@ How it works:
 Steps:
 - [x] ~~Schema v4 with `updatedAt` everywhere and tombstones~~: not needed. A per-device base snapshot gives a three-way merge that sees deletes without schema changes (decided while writing the spec)
 - [x] Domain (pure Kotlin, test first): the three-way merge rules in `domain/sync`, specified in `docs/SYNC_SPEC.md`, whose examples are tests
-- [x] Whole data sets: recipes merge as a unit, duplicates are joined, rows still in use come back (`data/sync/SyncMerge`)
+- [x] Whole data sets: recipes merge as a unit, duplicates are joined, rows still in use come back (`SyncMerge`, now in `shared/` `domain/sync`)
 - [x] Encryption format (header, salt, iterations, nonce, ciphertext), with a known-answer test made with the browser's Web Crypto API, which the web app (M11) will reuse
 - [x] Gist client behind an interface (tests use a fake; no network in tests): create, read, update, and a check for another device uploading at the same moment
 - [x] Settings > Sync: start or join, Sync now, status, Sync automatically, the gist ID to copy, Change token (when it expires), Turn off sync; token and passphrase sealed with a Keystore key; excluded from backups and device transfer
@@ -213,7 +213,7 @@ There is no Mac, so no native iOS app (it would need Xcode). Instead: an offline
 - **Shared code without changing Android:** `shared/` builds for the JVM and for JavaScript. The few JVM-only things `domain/` uses (date arithmetic, `BigDecimal` rounding, random UUIDs, ISO durations) sit behind small `expect` declarations: on the JVM they are the same `java.time` and `BigDecimal` calls as before, so Android's types and results do not change; on JavaScript they are small hand-written versions. No new library. The domain tests run on both the JVM and JavaScript, which is what proves the iPhone computes the same amounts, rounding and list.
 - [x] Spike on the user's iPhone: the test pages tried in Safari and from the home screen, online and offline; plain HTML chosen
 - [x] Shared module: `domain/` in a Kotlin Multiplatform `shared` module (JVM and JS), its tests on both; Android unchanged, its tests green
-- [ ] The backup format and sync merge (`data/backup`, `data/sync/SyncMerge`) moved into `shared/` too, for the web app's sync
+- [x] The backup format (`BackupCodec`, `BackupChecks`), sync merge and the gist file's envelope moved into `shared/` too, for the web app's sync; Room conversions and encryption stay in the app
 - [ ] Web app: screens, IndexedDB storage, gist sync with Web Crypto, offline service worker, home-screen icon
 - [ ] Two-device check: iPhone and Android phone, by the user
 - **Done when:** on the user's iPhone the app installs from Safari to the home screen, opens in airplane mode, and a recipe, plan entry and list tick made there appear on the Android phone after sync, and the reverse.

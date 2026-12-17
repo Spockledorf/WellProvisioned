@@ -14,6 +14,7 @@ import com.spockledorf.wellprovisioned.data.seed.ReferenceDataSeeder
 import com.spockledorf.wellprovisioned.data.seed.SampleDataLoader
 import com.spockledorf.wellprovisioned.data.seed.SeedSource
 import com.spockledorf.wellprovisioned.data.shopping.ShoppingListGenerator
+import com.spockledorf.wellprovisioned.domain.backup.BackupException
 import com.spockledorf.wellprovisioned.domain.model.MealEntryType
 import com.spockledorf.wellprovisioned.domain.model.MealPlanEntry
 import com.spockledorf.wellprovisioned.domain.model.MealSlot

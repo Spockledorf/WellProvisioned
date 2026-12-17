@@ -1,25 +1,25 @@
-package com.spockledorf.wellprovisioned.data.sync
+package com.spockledorf.wellprovisioned.domain.sync
 
-import com.spockledorf.wellprovisioned.data.backup.BackupAisle
-import com.spockledorf.wellprovisioned.data.backup.BackupChecks
-import com.spockledorf.wellprovisioned.data.backup.BackupFile
-import com.spockledorf.wellprovisioned.data.backup.BackupIngredient
-import com.spockledorf.wellprovisioned.data.backup.BackupManager
-import com.spockledorf.wellprovisioned.data.backup.BackupPantryItem
-import com.spockledorf.wellprovisioned.data.backup.BackupPlanEntry
-import com.spockledorf.wellprovisioned.data.backup.BackupRecipe
-import com.spockledorf.wellprovisioned.data.backup.BackupRecipeIngredient
-import com.spockledorf.wellprovisioned.data.backup.BackupRecipeTag
-import com.spockledorf.wellprovisioned.data.backup.BackupSettings
-import com.spockledorf.wellprovisioned.data.backup.BackupShoppingItem
-import com.spockledorf.wellprovisioned.data.backup.BackupShoppingList
-import com.spockledorf.wellprovisioned.data.backup.BackupTag
+import com.spockledorf.wellprovisioned.domain.backup.BackupAisle
+import com.spockledorf.wellprovisioned.domain.backup.BackupChecks
+import com.spockledorf.wellprovisioned.domain.backup.BackupCodec
+import com.spockledorf.wellprovisioned.domain.backup.BackupFile
+import com.spockledorf.wellprovisioned.domain.backup.BackupIngredient
+import com.spockledorf.wellprovisioned.domain.backup.BackupPantryItem
+import com.spockledorf.wellprovisioned.domain.backup.BackupPlanEntry
+import com.spockledorf.wellprovisioned.domain.backup.BackupRecipe
+import com.spockledorf.wellprovisioned.domain.backup.BackupRecipeIngredient
+import com.spockledorf.wellprovisioned.domain.backup.BackupRecipeTag
+import com.spockledorf.wellprovisioned.domain.backup.BackupSettings
+import com.spockledorf.wellprovisioned.domain.backup.BackupShoppingItem
+import com.spockledorf.wellprovisioned.domain.backup.BackupShoppingList
+import com.spockledorf.wellprovisioned.domain.backup.BackupTag
 import com.spockledorf.wellprovisioned.domain.model.MealEntryType
 import com.spockledorf.wellprovisioned.domain.model.MealSlot
 import com.spockledorf.wellprovisioned.domain.model.ShoppingStatus
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
-import org.junit.Test
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 /** docs/SYNC_SPEC.md sections 3 to 7, on whole data sets. Example numbers match the spec. */
 class SyncMergeTest {
@@ -39,8 +39,8 @@ class SyncMergeTest {
         items: List<BackupShoppingItem> = emptyList(),
         pantry: List<BackupPantryItem> = emptyList(),
     ) = BackupFile(
-        format = BackupManager.FORMAT,
-        schemaVersion = BackupManager.SCHEMA_VERSION,
+        format = BackupCodec.FORMAT,
+        schemaVersion = BackupCodec.SCHEMA_VERSION,
         exportedAt = 0,
         settings = settings,
         aisles = aisles,
@@ -68,7 +68,7 @@ class SyncMergeTest {
         BackupPantryItem(id, key, key, ingredientId, null, quantity, null, false, updatedAt)
 
     private fun merge(base: BackupFile?, local: BackupFile, remote: BackupFile): BackupFile =
-        SyncMerge.merge(base, local, remote).also { assertTrue("merged data must restore cleanly", BackupChecks.isConsistent(it)) }
+        SyncMerge.merge(base, local, remote).also { assertTrue(BackupChecks.isConsistent(it), "merged data must restore cleanly") }
 
     @Test
     fun example14_themeAndUnitsStayPerDeviceOtherSettingsMerge() {
@@ -79,7 +79,7 @@ class SyncMergeTest {
         assertEquals("DARK", merged.themeMode)
         assertEquals("METRIC", merged.unitPreference)
         assertEquals("MONDAY", merged.weekStart)
-        assertEquals(7.0, merged.salesTaxPercent!!, 0.0)
+        assertEquals(7.0, merged.salesTaxPercent)
     }
 
     @Test

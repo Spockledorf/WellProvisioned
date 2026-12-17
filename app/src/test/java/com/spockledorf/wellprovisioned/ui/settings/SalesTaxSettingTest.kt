@@ -17,7 +17,6 @@ import androidx.compose.ui.test.performTextReplacement
 import androidx.test.ext.junit.rules.ActivityScenarioRule
 import com.spockledorf.wellprovisioned.HiltTestActivity
 import com.spockledorf.wellprovisioned.R
-import com.spockledorf.wellprovisioned.data.backup.BackupException
 import com.spockledorf.wellprovisioned.domain.model.Recipe
 import com.spockledorf.wellprovisioned.domain.model.ThemeMode
 import com.spockledorf.wellprovisioned.domain.repository.SettingsRepository

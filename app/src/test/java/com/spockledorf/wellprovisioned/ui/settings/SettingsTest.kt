@@ -14,12 +14,12 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.test.ext.junit.rules.ActivityScenarioRule
 import com.spockledorf.wellprovisioned.HiltTestActivity
 import com.spockledorf.wellprovisioned.R
-import com.spockledorf.wellprovisioned.data.backup.BackupException
 import com.spockledorf.wellprovisioned.data.backup.BackupFiles
 import com.spockledorf.wellprovisioned.data.backup.BackupManager
 import com.spockledorf.wellprovisioned.data.seed.SampleDataLoader
 import com.spockledorf.wellprovisioned.data.sync.SyncManager
 import com.spockledorf.wellprovisioned.domain.SeedUnits
+import com.spockledorf.wellprovisioned.domain.backup.BackupException
 import com.spockledorf.wellprovisioned.domain.model.Recipe
 import com.spockledorf.wellprovisioned.domain.model.ThemeMode
 import com.spockledorf.wellprovisioned.domain.model.UnitPreference

@@ -3,33 +3,34 @@ package com.spockledorf.wellprovisioned.data.backup
 import android.database.SQLException
 import androidx.room.withTransaction
 import com.spockledorf.wellprovisioned.data.db.WellProvisionedDatabase
-import com.spockledorf.wellprovisioned.data.sync.SyncMerge
+import com.spockledorf.wellprovisioned.domain.backup.BackupAisle
+import com.spockledorf.wellprovisioned.domain.backup.BackupCategory
+import com.spockledorf.wellprovisioned.domain.backup.BackupCodec
+import com.spockledorf.wellprovisioned.domain.backup.BackupException
+import com.spockledorf.wellprovisioned.domain.backup.BackupFile
+import com.spockledorf.wellprovisioned.domain.backup.BackupIngredient
+import com.spockledorf.wellprovisioned.domain.backup.BackupLastPrice
+import com.spockledorf.wellprovisioned.domain.backup.BackupPantryItem
+import com.spockledorf.wellprovisioned.domain.backup.BackupPlanEntry
+import com.spockledorf.wellprovisioned.domain.backup.BackupRecipe
+import com.spockledorf.wellprovisioned.domain.backup.BackupRecipeIngredient
+import com.spockledorf.wellprovisioned.domain.backup.BackupRecipeTag
+import com.spockledorf.wellprovisioned.domain.backup.BackupSettings
+import com.spockledorf.wellprovisioned.domain.backup.BackupShoppingItem
+import com.spockledorf.wellprovisioned.domain.backup.BackupShoppingList
+import com.spockledorf.wellprovisioned.domain.backup.BackupTag
+import com.spockledorf.wellprovisioned.domain.backup.BackupUnit
 import com.spockledorf.wellprovisioned.domain.model.AppSettings
 import com.spockledorf.wellprovisioned.domain.model.MealSlot
 import com.spockledorf.wellprovisioned.domain.model.ThemeMode
 import com.spockledorf.wellprovisioned.domain.model.UnitPreference
 import com.spockledorf.wellprovisioned.domain.plan.WeekStart
 import com.spockledorf.wellprovisioned.domain.repository.SettingsRepository
+import com.spockledorf.wellprovisioned.domain.sync.SyncMerge
 import java.time.Clock
 import java.time.DayOfWeek
 import javax.inject.Inject
 import kotlinx.coroutines.flow.first
-import kotlinx.serialization.SerializationException
-import kotlinx.serialization.json.Json
-
-/** Why a restore was refused. Nothing is changed when it is. */
-public class BackupException(public val reason: Reason, cause: Throwable? = null) : Exception(reason.name, cause) {
-    public enum class Reason {
-        /** Not JSON, or not a Well Provisioned backup. */
-        NOT_A_BACKUP,
-
-        /** Made by a newer version of the app. */
-        NEWER_VERSION,
-
-        /** A backup, but with broken or missing data (for example a link to a missing recipe). */
-        DAMAGED,
-    }
-}
 
 public data class RestoreSummary(val recipes: Int, val planEntries: Int, val shoppingItems: Int)
 
@@ -49,10 +50,10 @@ public class BackupManager @Inject constructor(
     /** Everything, as a backup file (for sync). */
     internal suspend fun snapshot(): BackupFile = db.withTransaction { snapshotRows() }
 
-    internal fun encode(file: BackupFile): String = json.encodeToString(BackupFile.serializer(), file)
+    internal fun encode(file: BackupFile): String = BackupCodec.encode(file)
 
     /** Parses and checks a backup or synced file; throws [BackupException] like a restore would. */
-    internal fun decode(text: String): BackupFile = parse(text)
+    internal fun decode(text: String): BackupFile = BackupCodec.decode(text)
 
     /**
      * Replaces all data with [replacement], but only if the data still equals [expected] (ignoring
@@ -95,7 +96,7 @@ public class BackupManager @Inject constructor(
     /** Checks [text] completely, then replaces all data with it. */
     public suspend fun import(text: String): Result<RestoreSummary> {
         val file = try {
-            parse(text)
+            BackupCodec.decode(text)
         } catch (e: BackupException) {
             return Result.failure(e)
         }
@@ -109,22 +110,6 @@ public class BackupManager @Inject constructor(
         } catch (e: SQLException) {
             Result.failure(BackupException(BackupException.Reason.DAMAGED, e))
         }
-    }
-
-    private fun parse(text: String): BackupFile {
-        val file = try {
-            json.decodeFromString(BackupFile.serializer(), text)
-        } catch (e: SerializationException) {
-            // Tell "not ours at all" from "ours but broken" by the format marker.
-            val ours = text.contains("\"$FORMAT\"")
-            throw BackupException(if (ours) BackupException.Reason.DAMAGED else BackupException.Reason.NOT_A_BACKUP, e)
-        } catch (e: IllegalArgumentException) {
-            throw BackupException(BackupException.Reason.NOT_A_BACKUP, e)
-        }
-        if (file.format != FORMAT) throw BackupException(BackupException.Reason.NOT_A_BACKUP)
-        if (file.schemaVersion > SCHEMA_VERSION) throw BackupException(BackupException.Reason.NEWER_VERSION)
-        if (!BackupChecks.isConsistent(file)) throw BackupException(BackupException.Reason.DAMAGED)
-        return file
     }
 
     private suspend fun insertAll(file: BackupFile) {
@@ -193,17 +178,8 @@ public class BackupManager @Inject constructor(
     }
 
     public companion object {
-        public const val FORMAT: String = "well-provisioned-backup"
-
-        /** Version of the file format (not the database). Older files stay readable. */
-        /** 2 since M7 (pantry), 3 since M8 (prices, tax). Older files restore; newer ones are refused. */
-        public const val SCHEMA_VERSION: Int = 3
+        public const val FORMAT: String = BackupCodec.FORMAT
+        public const val SCHEMA_VERSION: Int = BackupCodec.SCHEMA_VERSION
         private const val TODAY = "TODAY"
-
-        private val json = Json {
-            prettyPrint = true
-            ignoreUnknownKeys = true
-            encodeDefaults = true
-        }
     }
 }

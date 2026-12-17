@@ -1,12 +1,12 @@
-package com.spockledorf.wellprovisioned.data.backup
+package com.spockledorf.wellprovisioned.domain.backup
 
 import com.spockledorf.wellprovisioned.domain.cart.MoneyText
-import java.time.LocalDate
+import com.spockledorf.wellprovisioned.domain.platform.parseDate
 
 /** Checks a backup (or a merged sync result) before it may replace the data. */
-internal object BackupChecks {
+public object BackupChecks {
     /** Every reference points at a row in the file, ids are unique, and dates parse. */
-    fun isConsistent(file: BackupFile): Boolean = with(file) {
+    public fun isConsistent(file: BackupFile): Boolean = with(file) {
         consistent()
     }
 
@@ -42,5 +42,5 @@ internal object BackupChecks {
             pantryItems.all { ok(it.ingredientId, ingredientIds) && ok(it.aisleId, aisleIds) && ok(it.unitId, unitIds) }
     }
 
-    private fun parses(date: String) = runCatching { LocalDate.parse(date) }.isSuccess
+    private fun parses(date: String) = runCatching { parseDate(date) }.isSuccess
 }

@@ -123,12 +123,12 @@ The token, passphrase and gist ID are kept in the `sync` shared preferences (tok
 
 A single JSON file with `schemaVersion`, and arrays for every table above (settings included). Import is **replace-all after confirmation**, wrapped in one transaction. Include a round-trip test: export, wipe, import, compare.
 
-As built (M6, `data/backup/`):
+As built (M6; the file format and its checks in `shared/` `domain/backup/`, used by the web app too; reading and writing the database in the app's `data/backup/`):
 - Top-level fields: `format` (always `"well-provisioned-backup"`), `schemaVersion` (2 since M7, 3 since M8; older files still restore: no pantry or last prices, and the current tax rate stays), `exportedAt`, `settings` (week start, meals shown, unit preference, theme, sales tax), then one array per table: `categories`, `aisles`, `units`, `tags`, `ingredients`, `recipes`, `recipeTags`, `recipeIngredients`, `mealPlanEntries`, `shoppingLists`, `shoppingItems` (with their price columns), `pantryItems`, `lastPrices`. Dates are ISO strings. Pretty-printed, rows in a stable order, so two backups diff cleanly.
 - Import parses and checks the whole file before touching anything: unique ids, every reference present (recipe, ingredient, unit, aisle, list, leftovers source). A failure gives one of: not a backup, made by a newer version (`schemaVersion` above the app's), or damaged; data is unchanged.
 - Then, in one transaction: delete every table (children first), insert parents first, insert plan entries without their leftovers links, then set the links. Settings are written after the transaction; unknown setting values are skipped. Unknown JSON fields are ignored, so a later version can add fields without breaking older ones.
 - Files are picked with the system file picker (Storage Access Framework), so no storage permission. Files over 50 MB are refused.
-- Tests: `BackupRoundTripTest` (round trip, replace, bad files) and `SettingsTest` (through real files).
+- Tests: `BackupCodecTest` (the format and checks, on the JVM and JavaScript), `BackupRoundTripTest` (round trip, replace, bad files) and `SettingsTest` (through real files).
 
 ## Migrations
 - `exportSchema = true`; commit the generated schema JSONs.

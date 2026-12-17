@@ -15,23 +15,9 @@ import javax.crypto.SecretKeyFactory
 import javax.crypto.spec.GCMParameterSpec
 import javax.crypto.spec.PBEKeySpec
 import javax.crypto.spec.SecretKeySpec
-import kotlinx.serialization.Serializable
+import com.spockledorf.wellprovisioned.domain.sync.SyncEnvelope
+import com.spockledorf.wellprovisioned.domain.sync.SyncFormat
 import kotlinx.serialization.SerializationException
-import kotlinx.serialization.json.Json
-
-/** The file in the gist (docs/SYNC_SPEC.md section 9). */
-@Serializable
-internal data class SyncEnvelope(
-    val format: String,
-    val version: Int,
-    val kdf: String,
-    val iterations: Int,
-    val salt: String,
-    val cipher: String,
-    val nonce: String,
-    val compression: String,
-    val ciphertext: String,
-)
 
 /** Why a sync file could not be opened. */
 internal class SyncCryptoException(val reason: Reason) : Exception(reason.name) {
@@ -69,12 +55,12 @@ internal class SyncCrypto(
         cipher.updateAAD(AAD)
         val sealed = cipher.doFinal(gzip(text.toByteArray(Charsets.UTF_8)))
         val envelope = SyncEnvelope(FORMAT, VERSION, KDF, iterations, b64(salt), CIPHER, b64(nonce), COMPRESSION, b64(sealed))
-        return json.encodeToString(SyncEnvelope.serializer(), envelope)
+        return SyncEnvelope.encode(envelope)
     }
 
     fun decrypt(file: String, passphrase: String): Decrypted {
         val envelope = try {
-            json.decodeFromString(SyncEnvelope.serializer(), file)
+            SyncEnvelope.decode(file)
         } catch (_: SerializationException) {
             throw SyncCryptoException(SyncCryptoException.Reason.NOT_A_SYNC_FILE)
         } catch (_: IllegalArgumentException) {
@@ -144,23 +130,22 @@ internal class SyncCrypto(
     }
 
     companion object {
-        const val FORMAT = "well-provisioned-sync"
-        const val VERSION = 1
-        const val ITERATIONS = 600_000
-        private const val MIN_ITERATIONS = 1_000
-        private const val MAX_ITERATIONS = 10_000_000
-        private const val KDF = "PBKDF2-HMAC-SHA256"
+        const val FORMAT = SyncFormat.FORMAT
+        const val VERSION = SyncFormat.VERSION
+        const val ITERATIONS = SyncFormat.ITERATIONS
+        private const val MIN_ITERATIONS = SyncFormat.MIN_ITERATIONS
+        private const val MAX_ITERATIONS = SyncFormat.MAX_ITERATIONS
+        private const val KDF = SyncFormat.KDF
         private const val KDF_ALGORITHM = "PBKDF2WithHmacSHA256"
-        private const val CIPHER = "AES-256-GCM"
+        private const val CIPHER = SyncFormat.CIPHER
         private const val TRANSFORMATION = "AES/GCM/NoPadding"
-        private const val COMPRESSION = "gzip"
-        private const val SALT_BYTES = 16
-        private const val NONCE_BYTES = 12
-        private const val KEY_BITS = 256
-        private const val TAG_BITS = 128
+        private const val COMPRESSION = SyncFormat.COMPRESSION
+        private const val SALT_BYTES = SyncFormat.SALT_BYTES
+        private const val NONCE_BYTES = SyncFormat.NONCE_BYTES
+        private const val KEY_BITS = SyncFormat.KEY_BITS
+        private const val TAG_BITS = SyncFormat.TAG_BITS
         private const val BUFFER_BYTES = 16 * 1024
         private const val MAX_PLAIN_BYTES = 50 * 1024 * 1024
-        private val AAD = "well-provisioned-sync/1".toByteArray(Charsets.US_ASCII)
-        private val json = Json { ignoreUnknownKeys = true }
+        private val AAD = SyncFormat.AAD.toByteArray(Charsets.US_ASCII)
     }
 }

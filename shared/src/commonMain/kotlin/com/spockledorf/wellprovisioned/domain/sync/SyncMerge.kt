@@ -1,23 +1,21 @@
-package com.spockledorf.wellprovisioned.data.sync
+package com.spockledorf.wellprovisioned.domain.sync
 
-import com.spockledorf.wellprovisioned.data.backup.BackupFile
-import com.spockledorf.wellprovisioned.data.backup.BackupManager
-import com.spockledorf.wellprovisioned.data.backup.BackupRecipe
-import com.spockledorf.wellprovisioned.data.backup.BackupRecipeIngredient
-import com.spockledorf.wellprovisioned.data.backup.BackupRecipeTag
-import com.spockledorf.wellprovisioned.domain.sync.ThreeWayMerge
-import java.util.Objects
+import com.spockledorf.wellprovisioned.domain.backup.BackupCodec
+import com.spockledorf.wellprovisioned.domain.backup.BackupFile
+import com.spockledorf.wellprovisioned.domain.backup.BackupRecipe
+import com.spockledorf.wellprovisioned.domain.backup.BackupRecipeIngredient
+import com.spockledorf.wellprovisioned.domain.backup.BackupRecipeTag
 
 /**
  * Merges whole data sets for sync (docs/SYNC_SPEC.md sections 3 to 7): table by table with
  * [ThreeWayMerge], recipes as whole units, then restores rows still in use and joins duplicates.
  */
-internal object SyncMerge {
+public object SyncMerge {
     /** Every shopping list shares this key: the app keeps one list. */
     private const val ONE_LIST = "the shopping list"
 
     /** [base] is null on a device's first sync. Theme and units always come from [local]. */
-    fun merge(base: BackupFile?, local: BackupFile, remote: BackupFile): BackupFile {
+    public fun merge(base: BackupFile?, local: BackupFile, remote: BackupFile): BackupFile {
         val b = base ?: local.copy(
             categories = emptyList(), aisles = emptyList(), units = emptyList(), tags = emptyList(),
             ingredients = emptyList(), recipes = emptyList(), recipeTags = emptyList(), recipeIngredients = emptyList(),
@@ -132,8 +130,8 @@ internal object SyncMerge {
         )
         return normalized(
             BackupFile(
-                format = BackupManager.FORMAT,
-                schemaVersion = BackupManager.SCHEMA_VERSION,
+                format = BackupCodec.FORMAT,
+                schemaVersion = BackupCodec.SCHEMA_VERSION,
                 exportedAt = local.exportedAt,
                 settings = settings,
                 categories = categories.values.toList(),
@@ -170,7 +168,7 @@ internal object SyncMerge {
     }
 
     /** Every table in a fixed order and [BackupFile.exportedAt] cleared, so equal data compares equal. */
-    fun normalized(file: BackupFile): BackupFile = file.copy(
+    public fun normalized(file: BackupFile): BackupFile = file.copy(
         exportedAt = 0,
         categories = file.categories.sortedBy { it.id },
         aisles = file.aisles.sortedBy { it.id },
@@ -188,7 +186,7 @@ internal object SyncMerge {
     )
 
     /** The data that syncs: [normalized], without the per-device settings (theme and units). */
-    fun syncContent(file: BackupFile): BackupFile =
+    public fun syncContent(file: BackupFile): BackupFile =
         normalized(file).let { it.copy(settings = it.settings.copy(unitPreference = "", themeMode = "")) }
 
     private fun recipeUnits(file: BackupFile): Map<String, RecipeUnit> {
@@ -205,6 +203,6 @@ internal object SyncMerge {
         override fun equals(other: Any?): Boolean =
             other is RecipeUnit && recipe == other.recipe && content == other.content && tagIds == other.tagIds
 
-        override fun hashCode(): Int = Objects.hash(recipe, content, tagIds)
+        override fun hashCode(): Int = listOf(recipe, content, tagIds).hashCode() // as Objects.hash
     }
 }

@@ -1,10 +1,10 @@
 package com.spockledorf.wellprovisioned.data.sync
 
-import com.spockledorf.wellprovisioned.data.backup.BackupFile
 import com.spockledorf.wellprovisioned.data.backup.BackupManager
-import com.spockledorf.wellprovisioned.data.backup.BackupRecipe
 import com.spockledorf.wellprovisioned.data.seed.ReferenceDataSeeder
 import com.spockledorf.wellprovisioned.data.seed.SampleDataLoader
+import com.spockledorf.wellprovisioned.domain.backup.BackupFile
+import com.spockledorf.wellprovisioned.domain.backup.BackupRecipe
 import com.spockledorf.wellprovisioned.domain.model.Recipe
 import com.spockledorf.wellprovisioned.domain.model.newId
 import com.spockledorf.wellprovisioned.domain.repository.RecipeRepository

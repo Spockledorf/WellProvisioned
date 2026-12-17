@@ -40,16 +40,17 @@ com.spockledorf.wellprovisioned
 │   ├── recipes/                 // Recipe filtering and the editor form
 │   ├── repository/              // Repository interfaces
 │   ├── shopping/                // Aggregation, regeneration merge, sorting, share text (SHOPPING_LIST_SPEC.md)
-│   └── sync/                    // Three-way merge rules for one row or one table (SYNC_SPEC.md, M10)
+│   ├── backup/                  // The backup file: its rows, BackupCodec (JSON in and out) and BackupChecks; shared with the web app
+│   └── sync/                    // Three-way merge rules (ThreeWayMerge), whole data sets (SyncMerge), the gist file's envelope (SYNC_SPEC.md, M10)
 ├── data/
 │   ├── db/                      // Room database, entities, DAOs, converters, migrations
 │   ├── repo/                    // Repositories (interfaces in domain, impls here)
 │   ├── seed/                    // Reference-data and sample-data loaders
 │   ├── pantry/                  // PantryStocker (checked items in) and PantryCook (cooked recipe out), with undo
 │   ├── shopping/                // ShoppingListGenerator: plan to saved list, less the pantry
-│   ├── backup/                  // Export and import
+│   ├── backup/                  // Export and import: BackupManager (Room in a transaction), BackupEntities (rows to and from entities), files
 │   ├── importer/                // RecipeImporter (text or link to a draft) and the HTTPS page fetcher (M9)
-│   ├── sync/                    // Gist sync (M10): SyncMerge, SyncCrypto, GistApi, SyncStore, SyncManager
+│   ├── sync/                    // Gist sync (M10): SyncCrypto (javax.crypto), GistApi, SyncStore, SyncManager
 │   └── prefs/                   // DataStore
 └── ui/
     ├── theme/

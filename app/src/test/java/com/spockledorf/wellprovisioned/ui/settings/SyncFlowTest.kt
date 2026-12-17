@@ -21,7 +21,6 @@ import androidx.test.ext.junit.rules.ActivityScenarioRule
 import com.spockledorf.wellprovisioned.HiltTestActivity
 import com.spockledorf.wellprovisioned.R
 import com.spockledorf.wellprovisioned.data.backup.BackupManager
-import com.spockledorf.wellprovisioned.data.backup.BackupRecipe
 import com.spockledorf.wellprovisioned.data.seed.ReferenceDataSeeder
 import com.spockledorf.wellprovisioned.data.seed.SampleDataLoader
 import com.spockledorf.wellprovisioned.data.sync.FakeGistApi
@@ -29,6 +28,7 @@ import com.spockledorf.wellprovisioned.data.sync.GistIds
 import com.spockledorf.wellprovisioned.data.sync.SyncCrypto
 import com.spockledorf.wellprovisioned.data.sync.SyncManager
 import com.spockledorf.wellprovisioned.data.sync.SyncProblem
+import com.spockledorf.wellprovisioned.domain.backup.BackupRecipe
 import com.spockledorf.wellprovisioned.domain.model.newId
 import com.spockledorf.wellprovisioned.ui.eventually
 import com.spockledorf.wellprovisioned.ui.navigation.WellProvisionedAppShell

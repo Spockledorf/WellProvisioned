@@ -1,6 +1,6 @@
 # Sync spec (M10)
 
-How two devices share one data set through a gist. Every numbered example is a unit test (`ThreeWayMergeTest` for the generic rules in `domain/sync`, `SyncMergeTest` for the tables in `data/sync`).
+How two devices share one data set through a gist. Every numbered example is a unit test (`ThreeWayMergeTest` for the generic rules in `domain/sync`, `SyncMergeTest` for the tables, both in `shared/` `domain/sync` and run on the JVM and JavaScript, so the web app merges exactly as Android does).
 
 ## 1. The idea: a three-way merge
 

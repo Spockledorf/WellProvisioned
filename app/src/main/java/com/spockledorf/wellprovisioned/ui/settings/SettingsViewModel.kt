@@ -3,12 +3,12 @@ package com.spockledorf.wellprovisioned.ui.settings
 import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.spockledorf.wellprovisioned.data.backup.BackupException
 import com.spockledorf.wellprovisioned.data.backup.BackupFiles
 import com.spockledorf.wellprovisioned.data.backup.BackupManager
 import com.spockledorf.wellprovisioned.data.seed.SampleDataLoader
 import com.spockledorf.wellprovisioned.data.sync.SyncManager
 import com.spockledorf.wellprovisioned.data.sync.SyncStatus
+import com.spockledorf.wellprovisioned.domain.backup.BackupException
 import com.spockledorf.wellprovisioned.domain.model.AppSettings
 import com.spockledorf.wellprovisioned.domain.model.MealSlot
 import com.spockledorf.wellprovisioned.domain.model.ThemeMode

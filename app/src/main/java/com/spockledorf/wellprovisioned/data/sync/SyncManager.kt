@@ -1,11 +1,12 @@
 package com.spockledorf.wellprovisioned.data.sync
 
 import android.util.Log
-import com.spockledorf.wellprovisioned.data.backup.BackupChecks
-import com.spockledorf.wellprovisioned.data.backup.BackupException
-import com.spockledorf.wellprovisioned.data.backup.BackupFile
 import com.spockledorf.wellprovisioned.data.backup.BackupManager
 import com.spockledorf.wellprovisioned.di.ApplicationScope
+import com.spockledorf.wellprovisioned.domain.backup.BackupChecks
+import com.spockledorf.wellprovisioned.domain.backup.BackupException
+import com.spockledorf.wellprovisioned.domain.backup.BackupFile
+import com.spockledorf.wellprovisioned.domain.sync.SyncMerge
 import java.time.Clock
 import javax.inject.Inject
 import javax.inject.Singleton
