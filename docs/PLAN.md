@@ -215,7 +215,7 @@ There is no Mac, so no native iOS app (it would need Xcode). Instead: an offline
 - [x] Shared module: `domain/` in a Kotlin Multiplatform `shared` module (JVM and JS), its tests on both; Android unchanged, its tests green
 - [x] The backup format (`BackupCodec`, `BackupChecks`), sync merge and the gist file's envelope moved into `shared/` too, for the web app's sync; Room conversions and encryption stay in the app
 - [x] The sync steps (`GistSync`) shared too, so both apps sync with the same code; Android's sync tests unchanged
-- [x] Web app, first version (`web/`): IndexedDB storage, joining the gist and syncing (Web Crypto; opens Android's sync file, tested), offline service worker, home-screen icon, the plan and the shopping list, view only
+- [x] Web app, first version (`web/`): IndexedDB storage, joining the gist and syncing (Web Crypto; opens Android's sync file, tested), offline service worker, home-screen icon, the plan and the shopping list, view only. Checked by the user on 2026-12-17: joined Android's gist on the iPhone, and the plan and list showed up
 - [ ] Web app, editing: tick items off the list, plan meals, recipes (view, add, edit), pantry, cook mode, import from pasted text
 - [ ] Two-device check: iPhone and Android phone, by the user
 - **Done when:** on the user's iPhone the app installs from Safari to the home screen, opens in airplane mode, and a recipe, plan entry and list tick made there appear on the Android phone after sync, and the reverse.
