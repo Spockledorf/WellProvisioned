@@ -27,6 +27,8 @@ internal class WebApp(private val app: AppData, private val values: KeyValues) {
     private var tab = Tab.PLAN
     private var weekOffset = 0L
     private var lastAutoSync = 0.0
+    private var syncAfterEdit: Int? = null
+    private var alreadyHaveOpen = false
 
     // What is typed into the join form, kept across redraws.
     private var tokenInput = ""
@@ -51,8 +53,18 @@ internal class WebApp(private val app: AppData, private val values: KeyValues) {
             autoSync()
         }
         // Opening the app again from the home screen: sync, as Android does when the app comes back.
-        document.addEventListener("visibilitychange", { if (document.asDynamic().visibilityState == "visible") scope.launch { autoSync() } })
-        window.addEventListener("online", { render() })
+        // Leaving it with changes not yet synced: sync them now, as Android does on leaving.
+        document.addEventListener("visibilitychange", {
+            if (document.asDynamic().visibilityState == "visible") {
+                scope.launch { autoSync() }
+            } else if (syncAfterEdit != null) {
+                syncEditsNow()
+            }
+        })
+        window.addEventListener("online", {
+            render()
+            scheduleSync()
+        })
         window.addEventListener("offline", { render() })
     }
 
@@ -64,6 +76,35 @@ internal class WebApp(private val app: AppData, private val values: KeyValues) {
     }
 
     private fun online(): Boolean = window.navigator.onLine
+
+    /** After a change: sync once the taps stop, so ticking through an aisle is one sync, not ten. */
+    private fun scheduleSync() {
+        if (!sync.status.isSetUp) return
+        syncAfterEdit?.let(window::clearTimeout)
+        syncAfterEdit = window.setTimeout({ syncEditsNow() }, SYNC_AFTER_EDIT_MS)
+    }
+
+    private fun syncEditsNow() {
+        syncAfterEdit?.let(window::clearTimeout)
+        syncAfterEdit = null
+        if (!sync.status.isSetUp || !online()) return
+        // A sync already running may have started before the change: go again when it ends.
+        if (sync.status.isSyncing) {
+            scheduleSync()
+            return
+        }
+        scope.launch { sync.syncNow(quietWhenOffline = true) }
+    }
+
+    private fun toggleBought(itemId: String) {
+        scope.launch {
+            if (!app.edit { Edits.toggleBought(it, itemId, Date.now().toLong()) }) return@launch
+            render()
+            // The item moves within its aisle; keep VoiceOver and the keyboard on it.
+            (document.getElementById(itemBoxId(itemId)) as HTMLElement?)?.asDynamic()?.focus(js("({ preventScroll: true })"))
+            scheduleSync()
+        }
+    }
 
     fun render() {
         title.textContent = when (tab) {
@@ -137,7 +178,7 @@ internal class WebApp(private val app: AppData, private val values: KeyValues) {
                 })
             })
         }
-        content.add(el("p", "note", Strings.READ_ONLY_NOTE))
+        content.add(el("p", "note", Strings.PLAN_NOTE))
     }
 
     private fun renderShop() {
@@ -159,22 +200,40 @@ internal class WebApp(private val app: AppData, private val values: KeyValues) {
         }
         if (sections.haveAtHome.isNotEmpty()) {
             content.add(el("details", "aisle") {
+                if (alreadyHaveOpen) setAttribute("open", "")
+                addEventListener("toggle", { alreadyHaveOpen = hasAttribute("open") })
                 add(el("summary", text = Strings.alreadyHave(sections.haveAtHome.size)))
-                add(itemList(sections.haveAtHome))
+                add(atHomeList(sections.haveAtHome))
             })
         }
-        content.add(el("p", "note", Strings.READ_ONLY_NOTE))
+        content.add(el("p", "note", Strings.SHOP_NOTE))
     }
 
+    /** One checkbox per item, as on Android: tap the row to tick it off, tap again to put it back. */
     private fun itemList(items: List<ShoppingItem>) = el("ul", "items") {
         items.forEach { item ->
-            add(el("li", if (item.status == ShoppingStatus.BOUGHT) "bought" else null) {
-                add(el("span", "mark", if (item.status == ShoppingStatus.BOUGHT) "✓" else "") { setAttribute("aria-hidden", "true") })
-                add(el("span", text = ShoppingListText.itemText(item, Strings.PLUS_SOME)))
-                if (item.status == ShoppingStatus.BOUGHT) add(el("span", "visually-hidden", ", ${Strings.BOUGHT}"))
+            val bought = item.status == ShoppingStatus.BOUGHT
+            add(el("li", if (bought) "bought" else null) {
+                add(el("label") {
+                    setAttribute("for", itemBoxId(item.id))
+                    val box = document.createElement("input") as HTMLInputElement
+                    box.type = "checkbox"
+                    box.id = itemBoxId(item.id)
+                    box.checked = bought
+                    box.addEventListener("change", { toggleBought(item.id) })
+                    add(box)
+                    add(el("span", text = ShoppingListText.itemText(item, Strings.PLUS_SOME)))
+                })
             })
         }
     }
+
+    /** "Already have" has no checkboxes, as on Android. */
+    private fun atHomeList(items: List<ShoppingItem>) = el("ul", "items") {
+        items.forEach { item -> add(el("li", "at-home") { add(el("span", text = ShoppingListText.itemText(item, Strings.PLUS_SOME))) }) }
+    }
+
+    private fun itemBoxId(itemId: String) = "item-$itemId"
 
     private fun renderSync() {
         val status = sync.status
@@ -274,6 +333,7 @@ internal class WebApp(private val app: AppData, private val values: KeyValues) {
 
     private companion object {
         const val AUTO_SYNC_GAP_MS = 10_000.0
+        const val SYNC_AFTER_EDIT_MS = 4_000
     }
 }
 

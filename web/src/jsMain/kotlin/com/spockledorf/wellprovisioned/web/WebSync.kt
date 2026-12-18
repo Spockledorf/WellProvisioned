@@ -11,6 +11,8 @@ import com.spockledorf.wellprovisioned.domain.sync.GistSync
 import com.spockledorf.wellprovisioned.domain.sync.SyncMerge
 import com.spockledorf.wellprovisioned.domain.sync.SyncProblem
 import com.spockledorf.wellprovisioned.domain.sync.SyncSide
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 /** Where sync stands, for the Sync screen. */
 internal data class SyncStatus(
@@ -26,6 +28,8 @@ internal data class SyncStatus(
  * gist holds), the base of the last sync, and the sync setup.
  */
 internal class AppData(private val values: KeyValues) {
+    private val writes = Mutex()
+
     var data: BackupFile = EMPTY
         private set
 
@@ -35,17 +39,33 @@ internal class AppData(private val values: KeyValues) {
 
     val hasData: Boolean get() = data.recipes.isNotEmpty() || data.mealPlanEntries.isNotEmpty() || data.shoppingItems.isNotEmpty()
 
-    /** Saves [file] as the data, and [base] with it when given, in one write. */
+    /**
+     * Makes [file] the data at once, then saves it, and [base] with it when given, in one write.
+     * Writes take turns and each stores the data as it is by then, so the newest always wins.
+     */
     suspend fun save(file: BackupFile, base: BackupFile? = null) {
-        val entries = mutableMapOf<String, Any?>(DATA to BackupCodec.encode(file))
-        if (base != null) entries[BASE] = BackupCodec.encode(base)
-        values.putAll(entries)
         data = file
+        writes.withLock {
+            val entries = mutableMapOf<String, Any?>(DATA to BackupCodec.encode(data))
+            if (base != null) entries[BASE] = BackupCodec.encode(base)
+            values.putAll(entries)
+        }
+    }
+
+    /**
+     * A change made on this phone: [change] gets the data as it is now, so quick taps never undo
+     * each other. False when it changed nothing.
+     */
+    suspend fun edit(change: (BackupFile) -> BackupFile): Boolean {
+        val next = change(data)
+        if (next == data) return false
+        save(next)
+        return true
     }
 
     suspend fun base(): BackupFile? = (values.get(BASE) as String?)?.let { runCatching { BackupCodec.decode(it) }.getOrNull() }
 
-    suspend fun writeBase(file: BackupFile) = values.putAll(mapOf(BASE to BackupCodec.encode(file)))
+    suspend fun writeBase(file: BackupFile) = writes.withLock { values.putAll(mapOf(BASE to BackupCodec.encode(file))) }
 
     companion object {
         const val DATA = "data"

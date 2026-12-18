@@ -4,7 +4,10 @@ import com.spockledorf.wellprovisioned.domain.backup.BackupCodec
 import com.spockledorf.wellprovisioned.domain.backup.BackupFile
 import com.spockledorf.wellprovisioned.domain.backup.BackupRecipe
 import com.spockledorf.wellprovisioned.domain.backup.BackupSettings
+import com.spockledorf.wellprovisioned.domain.backup.BackupShoppingItem
+import com.spockledorf.wellprovisioned.domain.backup.BackupShoppingList
 import com.spockledorf.wellprovisioned.domain.model.MealSlot
+import com.spockledorf.wellprovisioned.domain.model.ShoppingStatus
 import com.spockledorf.wellprovisioned.domain.sync.GistException
 import com.spockledorf.wellprovisioned.domain.sync.GistFile
 import com.spockledorf.wellprovisioned.domain.sync.SyncProblem
@@ -142,6 +145,24 @@ class WebSyncTest {
         assertNull(app.base())
         assertEquals(listOf("Chili"), app.data.recipes.map { it.name })
         assertEquals(SyncProblem.NEEDS_SETUP, sync.syncNow())
+    }
+
+    @Test
+    fun ticks_on_the_phone_and_on_android_both_reach_the_gist() = runAsync {
+        fun item(id: String) = BackupShoppingItem(id = id, listId = "list", key = id, displayName = id, status = ShoppingStatus.NEED, createdAt = 1, updatedAt = 1)
+        val list = data("Chili").copy(
+            shoppingLists = listOf(BackupShoppingList("list", "2026-12-14", "2026-12-20", 1)),
+            shoppingItems = listOf(item("milk"), item("eggs")),
+        )
+        androidUploads(list)
+        sync.connect(TOKEN, GIST_ID, Fixtures.PASSPHRASE)
+        // In the store: milk ticked on the phone, eggs on Android at the same time.
+        app.edit { Edits.toggleBought(it, "milk", 50) }
+        androidUploads(list.copy(shoppingItems = listOf(item("milk"), item("eggs").copy(status = ShoppingStatus.BOUGHT, updatedAt = 60))))
+        assertNull(sync.syncNow())
+        val bought = { file: BackupFile -> file.shoppingItems.filter { it.status == ShoppingStatus.BOUGHT }.map { it.id }.sorted() }
+        assertEquals(listOf("eggs", "milk"), bought(gistData()))
+        assertEquals(listOf("eggs", "milk"), bought(app.data))
     }
 
     private companion object {

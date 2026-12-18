@@ -35,11 +35,12 @@ internal object Strings {
     fun alreadyHave(count: Int) = "Already have ($count)"
     const val PLUS_SOME = "plus some"
     fun remaining(count: Int) = if (count == 1) "1 item left" else "$count items left"
-    const val BOUGHT = "bought"
+    const val SHOP_NOTE = "Tick items off as you shop; they sync to your Android phone. " +
+        "Prices, adding items and the pantry are on Android for now."
 
     const val NO_DATA_TITLE = "Nothing here yet"
     const val NO_DATA_MESSAGE = "Join your gist on the Sync tab to bring in your recipes, plan and list from your Android phone."
-    const val READ_ONLY_NOTE = "View only for now: editing on this phone comes in the next version. Make changes on Android, then sync."
+    const val PLAN_NOTE = "View only for now: planning on this phone comes in a later version. Plan on Android, then sync."
 
     const val SYNC_TITLE = "Sync"
     const val SYNC_INTRO = "Sync keeps your devices in step through one secret gist on your GitHub account. " +

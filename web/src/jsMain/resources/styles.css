@@ -50,10 +50,13 @@ ul { list-style: none; margin: 0; padding: 0; }
 .slot { color: var(--muted); min-width: 6.5em; }
 .entry.none { color: var(--muted); }
 .aisle h2 { margin: 0 0 .3rem; }
-.items li { display: flex; gap: 10px; align-items: baseline; padding: 8px 0; border-top: 1px solid var(--line); min-height: 44px; }
+.items li { border-top: 1px solid var(--line); }
 .items li:first-child { border-top: 0; }
-.mark { display: inline-block; width: 1.4em; height: 1.4em; border: 2px solid var(--accent); border-radius: 4px; text-align: center; line-height: 1.2; flex: none; color: var(--accent); }
-.items li.bought > span:nth-child(2) { text-decoration: line-through; color: var(--muted); }
+/* The whole row is the tap target, at least 48px tall, as on Android. */
+.items label { display: flex; gap: 12px; align-items: center; min-height: 48px; padding: 6px 0; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.items input[type="checkbox"] { width: 1.4em; height: 1.4em; margin: 0; flex: none; accent-color: var(--accent); }
+.items li.bought span { text-decoration: line-through; color: var(--muted); }
+.items li.at-home { display: flex; align-items: center; min-height: 44px; padding: 6px 0 6px calc(1.4em + 12px); color: var(--muted); }
 details summary { min-height: 44px; padding: 10px 0; font-weight: 600; cursor: pointer; }
 .summary, .status, .note, .help { color: var(--muted); }
 .note { font-size: .9em; margin-top: 1.5rem; }
