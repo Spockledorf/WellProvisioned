@@ -217,7 +217,8 @@ There is no Mac, so no native iOS app (it would need Xcode). Instead: an offline
 - [x] The sync steps (`GistSync`) shared too, so both apps sync with the same code; Android's sync tests unchanged
 - [x] Web app, first version (`web/`): IndexedDB storage, joining the gist and syncing (Web Crypto; opens Android's sync file, tested), offline service worker, home-screen icon, the plan and the shopping list, view only. Checked by the user on 2026-12-17: joined Android's gist on the iPhone, and the plan and list showed up
 - [x] Web app: tick items off the list (as Android's checkbox: need and bought; "Already have" has none); synced a few seconds after the last tap, on leaving the app, and on coming back online
-- [ ] Web app, editing: plan meals, recipes (view, add, edit), pantry, cook mode, import from pasted text
+- [x] Web app: plan meals, as Android's slot editor: recipe (search, favorites first, one tap), note, leftovers (from a recipe meal in the last two weeks), eating out; servings; clear with undo. The list is still made on Android
+- [ ] Web app, editing: recipes (view, add, edit), pantry, cook mode, import from pasted text
 - [ ] Two-device check: iPhone and Android phone, by the user
 - **Done when:** on the user's iPhone the app installs from Safari to the home screen, opens in airplane mode, and a recipe, plan entry and list tick made there appear on the Android phone after sync, and the reverse.
 

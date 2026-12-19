@@ -2,10 +2,12 @@ package com.spockledorf.wellprovisioned.web
 
 import com.spockledorf.wellprovisioned.domain.backup.BackupCodec
 import com.spockledorf.wellprovisioned.domain.backup.BackupFile
+import com.spockledorf.wellprovisioned.domain.backup.BackupPlanEntry
 import com.spockledorf.wellprovisioned.domain.backup.BackupRecipe
 import com.spockledorf.wellprovisioned.domain.backup.BackupSettings
 import com.spockledorf.wellprovisioned.domain.backup.BackupShoppingItem
 import com.spockledorf.wellprovisioned.domain.backup.BackupShoppingList
+import com.spockledorf.wellprovisioned.domain.model.MealEntryType
 import com.spockledorf.wellprovisioned.domain.model.MealSlot
 import com.spockledorf.wellprovisioned.domain.model.ShoppingStatus
 import com.spockledorf.wellprovisioned.domain.sync.GistException
@@ -163,6 +165,22 @@ class WebSyncTest {
         val bought = { file: BackupFile -> file.shoppingItems.filter { it.status == ShoppingStatus.BOUGHT }.map { it.id }.sorted() }
         assertEquals(listOf("eggs", "milk"), bought(gistData()))
         assertEquals(listOf("eggs", "milk"), bought(app.data))
+    }
+
+    @Test
+    fun meals_planned_on_the_phone_and_on_android_both_reach_the_gist() = runAsync {
+        androidUploads(data("Chili", "Soup"))
+        sync.connect(TOKEN, GIST_ID, Fixtures.PASSPHRASE)
+        app.edit { Edits.setMeal(it, "2026-12-15", MealSlot.DINNER, Edits.Meal(MealEntryType.RECIPE, recipeId = "Soup"), now = 50) }
+        androidUploads(
+            data("Chili", "Soup").copy(
+                mealPlanEntries = listOf(BackupPlanEntry("a1", "2026-12-16", MealSlot.DINNER, MealEntryType.NOTE, text = "Tacos", createdAt = 60, updatedAt = 60)),
+            ),
+        )
+        assertNull(sync.syncNow())
+        val planned = { file: BackupFile -> file.mealPlanEntries.map { "${it.date} ${it.recipeId ?: it.text}" }.sorted() }
+        assertEquals(listOf("2026-12-15 Soup", "2026-12-16 Tacos"), planned(gistData()))
+        assertEquals(planned(gistData()), planned(app.data))
     }
 
     private companion object {

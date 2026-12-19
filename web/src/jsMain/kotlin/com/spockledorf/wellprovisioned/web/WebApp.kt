@@ -1,5 +1,9 @@
 package com.spockledorf.wellprovisioned.web
 
+import com.spockledorf.wellprovisioned.domain.backup.BackupFile
+import com.spockledorf.wellprovisioned.domain.backup.BackupPlanEntry
+import com.spockledorf.wellprovisioned.domain.model.MealEntryType
+import com.spockledorf.wellprovisioned.domain.model.MealSlot
 import com.spockledorf.wellprovisioned.domain.model.ShoppingItem
 import com.spockledorf.wellprovisioned.domain.model.ShoppingStatus
 import com.spockledorf.wellprovisioned.domain.platform.LocalDate
@@ -23,12 +27,18 @@ internal enum class Tab { PLAN, SHOP, SYNC }
  */
 internal class WebApp(private val app: AppData, private val values: KeyValues) {
     private val scope = MainScope()
-    private val sync = WebSync(values, app, FetchGists(), now = { Date.now() }, onChange = { render() })
+    private val sync = WebSync(values, app, FetchGists(), now = { Date.now() }, onChange = {
+        // Not while a meal is being edited: that would close the keyboard. The plan shows it after.
+        if (editing == null) render()
+    })
     private var tab = Tab.PLAN
     private var weekOffset = 0L
     private var lastAutoSync = 0.0
     private var syncAfterEdit: Int? = null
     private var alreadyHaveOpen = false
+    private var editing: SlotEdit? = null
+    private var cleared: BackupPlanEntry? = null
+    private var planScroll = 0.0
 
     // What is typed into the join form, kept across redraws.
     private var tokenInput = ""
@@ -96,13 +106,23 @@ internal class WebApp(private val app: AppData, private val values: KeyValues) {
         scope.launch { sync.syncNow(quietWhenOffline = true) }
     }
 
-    private fun toggleBought(itemId: String) {
+    /**
+     * A change made on this phone: saved, then synced once the taps stop. [after] runs once it is
+     * saved, or straight away when it changed nothing (by default the page is drawn again).
+     */
+    private fun change(edit: (BackupFile) -> BackupFile, after: () -> Unit = { render() }) {
         scope.launch {
-            if (!app.edit { Edits.toggleBought(it, itemId, Date.now().toLong()) }) return@launch
+            val changed = app.edit(edit)
+            after()
+            if (changed) scheduleSync()
+        }
+    }
+
+    private fun toggleBought(itemId: String) {
+        change({ Edits.toggleBought(it, itemId, Date.now().toLong()) }) {
             render()
             // The item moves within its aisle; keep VoiceOver and the keyboard on it.
             (document.getElementById(itemBoxId(itemId)) as HTMLElement?)?.asDynamic()?.focus(js("({ preventScroll: true })"))
-            scheduleSync()
         }
     }
 
@@ -129,6 +149,8 @@ internal class WebApp(private val app: AppData, private val values: KeyValues) {
                 onClick {
                     tab = which
                     notice = null
+                    editing = null
+                    cleared = null
                     render()
                     window.scrollTo(0.0, 0.0)
                 }
@@ -147,32 +169,54 @@ internal class WebApp(private val app: AppData, private val values: KeyValues) {
 
     private fun renderPlan() {
         if (noData()) return
+        editing?.let {
+            renderSlotEditor(it)
+            return
+        }
         val data = app.data
         val range = Views.week(data, today(), weekOffset)
         content.add(el("div", "week-bar") {
             add(button("‹", "icon") {
                 setAttribute("aria-label", Strings.PREVIOUS_WEEK)
-                onClick { weekOffset--; render() }
+                onClick { weekOffset--; cleared = null; render() }
             })
             add(el("h2", "week-range", "${shortDate(range.start)} – ${shortDate(range.end)}"))
             add(button("›", "icon") {
                 setAttribute("aria-label", Strings.NEXT_WEEK)
-                onClick { weekOffset++; render() }
+                onClick { weekOffset++; cleared = null; render() }
             })
         })
-        if (weekOffset != 0L) content.add(button(Strings.THIS_WEEK, "text") { onClick { weekOffset = 0; render() } })
+        if (weekOffset != 0L) content.add(button(Strings.THIS_WEEK, "text") { onClick { weekOffset = 0; cleared = null; render() } })
+        cleared?.let { entry ->
+            content.add(el("div", "undo-bar") {
+                setAttribute("role", "status")
+                add(el("span", text = Strings.cleared(entry.slot)))
+                add(button(Strings.UNDO, "text") {
+                    onClick {
+                        cleared = null
+                        change({ Edits.restore(it, entry, Date.now().toLong()) })
+                    }
+                })
+            })
+        }
         val today = today().toString()
         Views.planDays(data, range).forEach { day ->
             content.add(el("section", "day") {
                 val isToday = day.date.toString() == today
-                add(el("h3", text = dayLabel(day.date) + if (isToday) " · ${Strings.TODAY}" else ""))
+                val label = dayLabel(day.date)
+                add(el("h3", text = label + if (isToday) " · ${Strings.TODAY}" else ""))
                 if (isToday) classList.add("today")
                 add(el("ul", "slots") {
                     day.cells.forEach { cell ->
+                        val text = cell.entry?.let { Views.entryText(data, it) }
                         add(el("li") {
-                            add(el("span", "slot", Strings.slot(cell.slot)))
-                            val text = cell.entry?.let { Views.entryText(data, it) }
-                            add(el("span", if (text == null) "entry none" else "entry", text ?: Strings.EMPTY_SLOT))
+                            add(button("", "cell") {
+                                id = cellId(day.date, cell.slot)
+                                setAttribute("aria-label", Strings.cellLabel(label, cell.slot, text))
+                                add(el("span", "slot", Strings.slot(cell.slot)))
+                                add(el("span", if (text == null) "entry none" else "entry", text ?: Strings.ADD_MEAL))
+                                onClick { openEditor(day.date, cell.slot) }
+                            })
                         })
                     }
                 })
@@ -180,6 +224,235 @@ internal class WebApp(private val app: AppData, private val values: KeyValues) {
         }
         content.add(el("p", "note", Strings.PLAN_NOTE))
     }
+
+    /** What is being chosen in the slot editor; kept apart from the data so switching kind keeps the text. */
+    private class SlotEdit(val date: LocalDate, val slot: MealSlot, entry: BackupPlanEntry?) {
+        var type: MealEntryType = entry?.type ?: MealEntryType.RECIPE
+        var query = ""
+        var note = if (entry?.type == MealEntryType.NOTE) entry.text.orEmpty() else ""
+        var eatOut = if (entry?.type == MealEntryType.EAT_OUT) entry.text.orEmpty() else ""
+        var leftoversFrom: String? = entry?.leftoversFromEntryId
+        var noteError = false
+    }
+
+    private fun openEditor(date: LocalDate, slot: MealSlot) {
+        planScroll = window.scrollY
+        cleared = null
+        editing = SlotEdit(date, slot, Edits.entryIn(app.data, date.toString(), slot))
+        render()
+        window.scrollTo(0.0, 0.0)
+        (document.querySelector(".editor-bar button") as HTMLElement?)?.focus()
+    }
+
+    private fun closeEditor() {
+        val edit = editing ?: return
+        editing = null
+        render()
+        window.scrollTo(0.0, planScroll)
+        (document.getElementById(cellId(edit.date, edit.slot)) as HTMLElement?)?.asDynamic()?.focus(js("({ preventScroll: true })"))
+    }
+
+    /** Saves [meal] in the slot being edited and goes back to the plan. */
+    private fun saveMeal(edit: SlotEdit, meal: Edits.Meal) {
+        change({ Edits.setMeal(it, edit.date.toString(), edit.slot, meal, Date.now().toLong()) }) { closeEditor() }
+    }
+
+    private fun renderSlotEditor(edit: SlotEdit) {
+        val data = app.data
+        val entry = Edits.entryIn(data, edit.date.toString(), edit.slot)
+        content.add(el("div", "editor-bar") {
+            add(button("‹", "icon") {
+                setAttribute("aria-label", Strings.BACK_TO_PLAN)
+                onClick { closeEditor() }
+            })
+            add(el("h2", text = "${Strings.slot(edit.slot)} · ${dayLabel(edit.date)}"))
+        })
+        content.add(el("fieldset", "kinds") {
+            add(el("legend", "visually-hidden", Strings.MEAL_KIND))
+            listOf(
+                MealEntryType.RECIPE to Strings.TYPE_RECIPE,
+                MealEntryType.NOTE to Strings.TYPE_NOTE,
+                MealEntryType.LEFTOVERS to Strings.TYPE_LEFTOVERS,
+                MealEntryType.EAT_OUT to Strings.TYPE_EAT_OUT,
+            ).forEach { (type, label) ->
+                add(el("label") {
+                    val radio = document.createElement("input") as HTMLInputElement
+                    radio.type = "radio"
+                    radio.name = "kind"
+                    radio.id = "kind-${type.name}"
+                    radio.checked = edit.type == type
+                    radio.addEventListener("change", {
+                        edit.type = type
+                        edit.noteError = false
+                        render()
+                        (document.getElementById(radio.id) as HTMLElement?)?.focus()
+                    })
+                    add(radio)
+                    add(el("span", text = label))
+                })
+            }
+        })
+        when (edit.type) {
+            MealEntryType.RECIPE -> renderRecipePicker(edit, entry)
+            MealEntryType.NOTE -> renderTextMeal(edit, "note", Strings.NOTE_LABEL, Strings.NOTE_HINT, edit.note, { edit.note = it }) {
+                if (edit.note.isBlank()) {
+                    edit.noteError = true
+                    render()
+                    (document.getElementById("note") as HTMLElement?)?.focus()
+                } else {
+                    saveMeal(edit, Edits.Meal(MealEntryType.NOTE, text = edit.note))
+                }
+            }
+            MealEntryType.EAT_OUT -> renderTextMeal(edit, "eat-out", Strings.EAT_OUT_LABEL, Strings.EAT_OUT_HINT, edit.eatOut, { edit.eatOut = it }) {
+                saveMeal(edit, Edits.Meal(MealEntryType.EAT_OUT, text = edit.eatOut))
+            }
+            MealEntryType.LEFTOVERS -> renderLeftovers(edit)
+        }
+        if (entry != null) {
+            content.add(button(Strings.CLEAR, "danger") {
+                onClick {
+                    var removed: BackupPlanEntry? = null
+                    change({ data -> Edits.clearSlot(data, edit.date.toString(), edit.slot).also { removed = it.second }.first }) {
+                        cleared = removed
+                        closeEditor()
+                    }
+                }
+            })
+        }
+    }
+
+    private fun renderRecipePicker(edit: SlotEdit, entry: BackupPlanEntry?) {
+        val data = app.data
+        entry?.let { Views.servings(data, it) }?.let { servings ->
+            content.add(el("div", "servings") {
+                val planned = servings.planned
+                if (planned == null) {
+                    add(el("p", "help", Strings.SERVINGS_UNKNOWN))
+                } else {
+                    add(el("div", "stepper") {
+                        add(button("−", "icon") {
+                            id = "fewer"
+                            setAttribute("aria-label", Strings.FEWER_SERVINGS)
+                            if (planned <= 1) setAttribute("disabled", "")
+                            onClick { changeServings(edit, -1, "fewer") }
+                        })
+                        add(el("span", "count", Strings.servings(planned)) { setAttribute("aria-live", "polite") })
+                        add(button("+", "icon") {
+                            id = "more"
+                            setAttribute("aria-label", Strings.MORE_SERVINGS)
+                            if (planned >= Edits.MAX_SERVINGS) setAttribute("disabled", "")
+                            onClick { changeServings(edit, 1, "more") }
+                        })
+                    })
+                    servings.recipeMakes?.let { add(el("p", "help", Strings.servingsRecipe(it))) }
+                }
+            })
+        }
+        if (data.recipes.isEmpty()) {
+            content.add(el("p", "note", Strings.NO_RECIPES))
+            return
+        }
+        val results = el("ul", "recipes") { id = "recipe-results" }
+        content.add(el("div", "field") {
+            add(el("label", "visually-hidden", Strings.SEARCH_RECIPES) { setAttribute("for", "recipe-search") })
+            val search = document.createElement("input") as HTMLInputElement
+            search.id = "recipe-search"
+            search.type = "search"
+            search.value = edit.query
+            search.placeholder = Strings.SEARCH_RECIPES
+            search.setAttribute("autocomplete", "off")
+            search.setAttribute("enterkeyhint", "search")
+            // Only the results change while typing, so the field keeps the keyboard.
+            search.addEventListener("input", {
+                edit.query = search.value
+                fillRecipes(results, edit, entry)
+            })
+            add(search)
+        })
+        fillRecipes(results, edit, entry)
+        content.add(results)
+    }
+
+    private fun fillRecipes(results: HTMLElement, edit: SlotEdit, entry: BackupPlanEntry?) {
+        results.clear()
+        val current = entry?.recipeId?.takeIf { entry.type == MealEntryType.RECIPE }
+        val choices = Views.recipeChoices(app.data, edit.query)
+        if (choices.isEmpty()) results.add(el("li", "none", Strings.NO_MATCHING_RECIPES))
+        choices.forEach { recipe ->
+            results.add(el("li") {
+                add(button("", "choice") {
+                    add(el("span", text = (if (recipe.isFavorite) "★ " else "") + recipe.name))
+                    if (recipe.id == current) {
+                        setAttribute("aria-current", "true")
+                        add(el("span", "selected", Strings.SELECTED))
+                    }
+                    // Picking a recipe fills the slot in one tap, as on Android.
+                    onClick { saveMeal(edit, Edits.Meal(MealEntryType.RECIPE, recipeId = recipe.id)) }
+                })
+            })
+        }
+    }
+
+    private fun changeServings(edit: SlotEdit, delta: Int, focusId: String) {
+        change({ Edits.changeServings(it, edit.date.toString(), edit.slot, delta, Date.now().toLong()) }) {
+            render()
+            (document.getElementById(focusId) as HTMLElement?)?.focus()
+        }
+    }
+
+    private fun renderTextMeal(edit: SlotEdit, id: String, label: String, hint: String, value: String, onInput: (String) -> Unit, onSave: () -> Unit) {
+        content.add(el("form", "meal-form") {
+            add(el("div", "field") {
+                add(el("label", text = label) { setAttribute("for", id) })
+                val input = document.createElement("input") as HTMLInputElement
+                input.id = id
+                input.type = "text"
+                input.value = value
+                input.placeholder = hint
+                input.setAttribute("autocomplete", "off")
+                input.setAttribute("enterkeyhint", "done")
+                if (id == "note" && edit.noteError) {
+                    input.setAttribute("aria-invalid", "true")
+                    input.setAttribute("aria-describedby", "$id-error")
+                }
+                input.addEventListener("input", { onInput(input.value) })
+                add(input)
+                if (id == "note" && edit.noteError) add(el("p", "problem", Strings.NOTE_REQUIRED) { this.id = "$id-error" })
+            })
+            add(button(Strings.SAVE, "primary") { setAttribute("type", "submit") })
+            addEventListener("submit", { event ->
+                event.preventDefault()
+                onSave()
+            })
+        })
+    }
+
+    private fun renderLeftovers(edit: SlotEdit) {
+        val choices = Views.leftoverChoices(app.data, edit.date, edit.slot)
+        content.add(el("form", "meal-form") {
+            add(el("fieldset", "choices") {
+                add(el("legend", text = Strings.LEFTOVERS_FROM))
+                (listOf<Views.LeftoverChoice?>(null) + choices).forEach { choice ->
+                    add(el("label") {
+                        val radio = document.createElement("input") as HTMLInputElement
+                        radio.type = "radio"
+                        radio.name = "leftovers"
+                        radio.checked = edit.leftoversFrom == choice?.entryId
+                        radio.addEventListener("change", { edit.leftoversFrom = choice?.entryId })
+                        add(radio)
+                        add(el("span", text = choice?.let { "${it.recipeName} · ${weekdayDate(it.date)} ${Strings.slot(it.slot)}" } ?: Strings.LEFTOVERS_UNSPECIFIED))
+                    })
+                }
+            })
+            add(button(Strings.SAVE, "primary") { setAttribute("type", "submit") })
+            addEventListener("submit", { event ->
+                event.preventDefault()
+                saveMeal(edit, Edits.Meal(MealEntryType.LEFTOVERS, leftoversFromEntryId = edit.leftoversFrom))
+            })
+        })
+    }
+
+    private fun cellId(date: LocalDate, slot: MealSlot) = "cell-$date-${slot.name}"
 
     private fun renderShop() {
         if (noData()) return
@@ -327,6 +600,9 @@ internal class WebApp(private val app: AppData, private val values: KeyValues) {
 
     private fun dayLabel(date: LocalDate): String =
         jsDate(date).asDynamic().toLocaleDateString(js("undefined"), js("({ weekday: 'long', month: 'short', day: 'numeric' })")) as String
+
+    private fun weekdayDate(date: LocalDate): String =
+        jsDate(date).asDynamic().toLocaleDateString(js("undefined"), js("({ weekday: 'short', month: 'short', day: 'numeric' })")) as String
 
     private fun shortDate(date: LocalDate): String =
         jsDate(date).asDynamic().toLocaleDateString(js("undefined"), js("({ month: 'short', day: 'numeric' })")) as String

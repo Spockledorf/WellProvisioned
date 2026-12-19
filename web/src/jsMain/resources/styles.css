@@ -45,8 +45,46 @@ button:disabled { opacity: .55; }
 .day, .aisle, .empty { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; margin: 12px 0; }
 .day.today { border-color: var(--accent); border-width: 2px; }
 ul { list-style: none; margin: 0; padding: 0; }
-.slots li { display: flex; gap: 12px; padding: 6px 0; border-top: 1px solid var(--line); }
+.slots li { border-top: 1px solid var(--line); }
 .slots li:first-child { border-top: 0; }
+/* A meal is one button across the row: tap to change it. */
+button.cell {
+  display: flex; gap: 12px; width: 100%; min-height: 48px; padding: 8px 0; border: 0; border-radius: 0;
+  background: none; color: var(--fg); text-align: left; align-items: baseline;
+}
+button.cell .entry.none { color: var(--accent); }
+.undo-bar { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 12px 0; padding: 4px 4px 4px 14px; border-radius: 12px; background: var(--card); border: 1px solid var(--line); }
+.editor-bar { display: flex; align-items: center; gap: 8px; margin-top: 8px; }
+.editor-bar h2 { margin: 0; }
+fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
+fieldset.kinds { display: flex; margin: 16px 0; border: 1px solid var(--accent); border-radius: 22px; overflow: hidden; }
+fieldset.kinds label { flex: 1; position: relative; }
+fieldset.kinds input { position: absolute; opacity: 0; inset: 0; margin: 0; }
+fieldset.kinds span { display: flex; align-items: center; justify-content: center; min-height: 44px; padding: 0 4px; color: var(--accent); text-align: center; font-size: .95em; }
+fieldset.kinds label + label span { border-left: 1px solid var(--accent); }
+fieldset.kinds input:checked + span { background: var(--accent); color: var(--bg); font-weight: 600; }
+fieldset.kinds input:focus-visible + span { outline: 3px solid var(--fg); outline-offset: -5px; }
+.field input[type="search"], .meal-form input[type="text"] {
+  width: 100%; font: inherit; font-size: max(1rem, 16px); padding: 10px 12px; min-height: 44px;
+  border-radius: 8px; border: 1px solid var(--muted); background: var(--card); color: var(--fg);
+}
+.meal-form { display: flex; flex-direction: column; gap: 14px; }
+ul.recipes { margin-top: 8px; background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 0 14px; }
+ul.recipes li { border-top: 1px solid var(--line); }
+ul.recipes li:first-child { border-top: 0; }
+ul.recipes li.none { padding: 12px 0; color: var(--muted); }
+button.choice {
+  display: flex; justify-content: space-between; gap: 12px; width: 100%; min-height: 48px; padding: 8px 0;
+  border: 0; border-radius: 0; background: none; color: var(--fg); text-align: left; align-items: center;
+}
+button.choice .selected { color: var(--accent); font-weight: 600; flex: none; }
+fieldset.choices legend { font-weight: 600; margin-bottom: 4px; }
+fieldset.choices label { display: flex; align-items: center; gap: 12px; min-height: 48px; border-top: 1px solid var(--line); }
+fieldset.choices label:first-of-type { border-top: 0; }
+fieldset.choices input { width: 1.3em; height: 1.3em; margin: 0; flex: none; accent-color: var(--accent); }
+.servings { margin: 8px 0 16px; }
+.stepper { display: flex; align-items: center; gap: 16px; }
+.stepper .count { font-weight: 600; min-width: 7em; text-align: center; }
 .slot { color: var(--muted); min-width: 6.5em; }
 .entry.none { color: var(--muted); }
 .aisle h2 { margin: 0 0 .3rem; }
