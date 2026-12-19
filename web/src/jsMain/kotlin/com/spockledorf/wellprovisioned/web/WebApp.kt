@@ -13,6 +13,7 @@ import com.spockledorf.wellprovisioned.domain.sync.GistIds
 import kotlinx.browser.document
 import kotlinx.browser.window
 import kotlinx.coroutines.MainScope
+import kotlinx.coroutines.await
 import kotlinx.coroutines.launch
 import org.w3c.dom.HTMLElement
 import org.w3c.dom.HTMLInputElement
@@ -35,6 +36,7 @@ internal class WebApp(private val app: AppData, private val values: KeyValues) {
     private var weekOffset = 0L
     private var lastAutoSync = 0.0
     private var syncAfterEdit: Int? = null
+    private var appVersion: String? = null
     private var alreadyHaveOpen = false
     private var editing: SlotEdit? = null
     private var cleared: BackupPlanEntry? = null
@@ -60,13 +62,14 @@ internal class WebApp(private val app: AppData, private val values: KeyValues) {
                 console.warn("Loading failed: ${e::class.simpleName}")
             }
             render()
+            appVersion = publishedVersion()
             autoSync()
         }
         // Opening the app again from the home screen: sync, as Android does when the app comes back.
         // Leaving it with changes not yet synced: sync them now, as Android does on leaving.
         document.addEventListener("visibilitychange", {
             if (document.asDynamic().visibilityState == "visible") {
-                scope.launch { autoSync() }
+                scope.launch { if (!reloadIfUpdated()) autoSync() }
             } else if (syncAfterEdit != null) {
                 syncEditsNow()
             }
@@ -86,6 +89,35 @@ internal class WebApp(private val app: AppData, private val values: KeyValues) {
     }
 
     private fun online(): Boolean = window.navigator.onLine
+
+    /**
+     * The version of the app on the site (app.js's ETag), asked of the site itself, past any cache.
+     * Null offline or when the site doesn't say.
+     */
+    private suspend fun publishedVersion(): String? = try {
+        val response: dynamic = window.fetch("app.js", js("({ method: 'HEAD', cache: 'no-cache' })")).await()
+        if (response.ok as Boolean) (response.headers.get("ETag") ?: response.headers.get("Last-Modified")) as String? else null
+    } catch (e: Throwable) {
+        null
+    }
+
+    /**
+     * The iPhone keeps a home-screen app running, so opening it again doesn't load a new version:
+     * on coming back, reload when the site has a newer one. Not while a meal is being edited or the
+     * join form has something typed in it. Changes are already saved, and sync runs after the reload.
+     */
+    private suspend fun reloadIfUpdated(): Boolean {
+        if (!online()) return false
+        val published = publishedVersion() ?: return false
+        val running = appVersion ?: run {
+            appVersion = published
+            return false
+        }
+        if (published == running) return false
+        if (editing != null || tokenInput.isNotEmpty() || gistInput.isNotEmpty() || passphraseInput.isNotEmpty()) return false
+        window.location.reload()
+        return true
+    }
 
     /** After a change: sync once the taps stop, so ticking through an aisle is one sync, not ten. */
     private fun scheduleSync() {
