@@ -20,7 +20,7 @@ import org.w3c.dom.HTMLInputElement
 import kotlin.js.Date
 
 /** The tabs along the bottom. */
-internal enum class Tab { PLAN, SHOP, SYNC }
+internal enum class Tab { PLAN, RECIPES, SHOP, SYNC }
 
 /**
  * The page: plain HTML elements, rebuilt from the data on every change (the data is small). Text,
@@ -29,8 +29,9 @@ internal enum class Tab { PLAN, SHOP, SYNC }
 internal class WebApp(private val app: AppData, private val values: KeyValues) {
     private val scope = MainScope()
     private val sync = WebSync(values, app, FetchGists(), now = { Date.now() }, onChange = {
-        // Not while a meal is being edited: that would close the keyboard. The plan shows it after.
-        if (editing == null) render()
+        // Not while a meal is being edited or something is being typed: that would close the
+        // keyboard. The page shows the synced data on its next redraw.
+        if (editing == null && !typing()) render()
     })
     private var tab = Tab.PLAN
     private var weekOffset = 0L
@@ -41,6 +42,10 @@ internal class WebApp(private val app: AppData, private val values: KeyValues) {
     private var editing: SlotEdit? = null
     private var cleared: BackupPlanEntry? = null
     private var planScroll = 0.0
+    private var recipeQuery = ""
+    private var favoritesOnly = false
+    private var openRecipe: String? = null
+    private var recipesScroll = 0.0
 
     // What is typed into the join form, kept across redraws.
     private var tokenInput = ""
@@ -89,6 +94,8 @@ internal class WebApp(private val app: AppData, private val values: KeyValues) {
     }
 
     private fun online(): Boolean = window.navigator.onLine
+
+    private fun typing(): Boolean = (document.activeElement as? HTMLInputElement)?.type.let { it == "text" || it == "search" || it == "password" }
 
     /**
      * The version of the app on the site (app.js's ETag), asked of the site itself, past any cache.
@@ -161,6 +168,7 @@ internal class WebApp(private val app: AppData, private val values: KeyValues) {
     fun render() {
         title.textContent = when (tab) {
             Tab.PLAN -> Strings.TAB_PLAN
+            Tab.RECIPES -> Strings.TAB_RECIPES
             Tab.SHOP -> Strings.SHOP_TITLE
             Tab.SYNC -> Strings.SYNC_TITLE
         }
@@ -168,6 +176,7 @@ internal class WebApp(private val app: AppData, private val values: KeyValues) {
         content.clear()
         when (tab) {
             Tab.PLAN -> renderPlan()
+            Tab.RECIPES -> renderRecipes()
             Tab.SHOP -> renderShop()
             Tab.SYNC -> renderSync()
         }
@@ -175,7 +184,7 @@ internal class WebApp(private val app: AppData, private val values: KeyValues) {
 
     private fun renderTabs() {
         tabs.clear()
-        listOf(Tab.PLAN to Strings.TAB_PLAN, Tab.SHOP to Strings.TAB_SHOP, Tab.SYNC to Strings.TAB_SYNC).forEach { (which, label) ->
+        listOf(Tab.PLAN to Strings.TAB_PLAN, Tab.RECIPES to Strings.TAB_RECIPES, Tab.SHOP to Strings.TAB_SHOP, Tab.SYNC to Strings.TAB_SYNC).forEach { (which, label) ->
             tabs.add(button(label) {
                 if (which == tab) setAttribute("aria-current", "page")
                 onClick {
@@ -183,6 +192,7 @@ internal class WebApp(private val app: AppData, private val values: KeyValues) {
                     notice = null
                     editing = null
                     cleared = null
+                    openRecipe = null
                     render()
                     window.scrollTo(0.0, 0.0)
                 }
@@ -485,6 +495,172 @@ internal class WebApp(private val app: AppData, private val values: KeyValues) {
     }
 
     private fun cellId(date: LocalDate, slot: MealSlot) = "cell-$date-${slot.name}"
+
+    private fun renderRecipes() {
+        if (noData()) return
+        openRecipe?.let {
+            renderRecipePage(it)
+            return
+        }
+        val data = app.data
+        if (data.recipes.isEmpty()) {
+            content.add(el("section", "empty") {
+                add(el("h2", text = Strings.RECIPES_EMPTY_TITLE))
+                add(el("p", text = Strings.RECIPES_EMPTY_MESSAGE))
+            })
+            return
+        }
+        val results = el("div") { id = "recipe-list" }
+        content.add(el("div", "field") {
+            add(el("label", "visually-hidden", Strings.RECIPES_SEARCH) { setAttribute("for", "recipes-search") })
+            val search = document.createElement("input") as HTMLInputElement
+            search.id = "recipes-search"
+            search.type = "search"
+            search.value = recipeQuery
+            search.placeholder = Strings.RECIPES_SEARCH
+            search.setAttribute("autocomplete", "off")
+            search.setAttribute("enterkeyhint", "search")
+            // Only the list changes while typing, so the field keeps the keyboard.
+            search.addEventListener("input", {
+                recipeQuery = search.value
+                fillRecipeList(results)
+            })
+            add(search)
+        })
+        content.add(el("div", "filters") {
+            add(button(Strings.RECIPES_FAVORITES, "chip") {
+                setAttribute("aria-pressed", favoritesOnly.toString())
+                onClick {
+                    favoritesOnly = !favoritesOnly
+                    render()
+                    (document.querySelector(".filters button") as HTMLElement?)?.focus()
+                }
+            })
+        })
+        fillRecipeList(results)
+        content.add(results)
+        content.add(el("p", "note", Strings.RECIPES_NOTE))
+    }
+
+    private fun fillRecipeList(results: HTMLElement) {
+        results.clear()
+        val rows = Views.recipeList(app.data, recipeQuery, favoritesOnly)
+        if (rows.isEmpty()) {
+            results.add(el("section", "empty") {
+                add(el("h2", text = Strings.RECIPES_NO_MATCHES_TITLE))
+                add(el("p", text = Strings.RECIPES_NO_MATCHES_MESSAGE))
+                add(button(Strings.RECIPES_CLEAR_FILTERS, "text") {
+                    onClick {
+                        recipeQuery = ""
+                        favoritesOnly = false
+                        render()
+                    }
+                })
+            })
+            return
+        }
+        results.add(el("ul", "recipe-rows") {
+            rows.forEach { row ->
+                add(el("li") {
+                    add(button("", "recipe-row") {
+                        id = "recipe-${row.id}"
+                        add(el("span", "name") {
+                            add(el("span", text = row.name))
+                            val details = listOfNotNull(
+                                Strings.RECIPES_INCOMPLETE.takeIf { !row.isComplete },
+                                row.categoryName,
+                                row.tags.takeIf { it.isNotEmpty() }?.joinToString(", "),
+                            )
+                            if (details.isNotEmpty()) add(el("span", "details", details.joinToString(" · ")))
+                        })
+                        if (row.isFavorite) {
+                            add(el("span", "heart", "♥") { setAttribute("aria-hidden", "true") })
+                            add(el("span", "visually-hidden", ", ${Strings.FAVORITE}"))
+                        }
+                        onClick { openRecipePage(row.id) }
+                    })
+                })
+            }
+        })
+    }
+
+    private fun openRecipePage(id: String) {
+        recipesScroll = window.scrollY
+        openRecipe = id
+        render()
+        window.scrollTo(0.0, 0.0)
+        (document.querySelector(".editor-bar button") as HTMLElement?)?.focus()
+    }
+
+    private fun closeRecipePage() {
+        val id = openRecipe ?: return
+        openRecipe = null
+        render()
+        window.scrollTo(0.0, recipesScroll)
+        (document.getElementById("recipe-$id") as HTMLElement?)?.asDynamic()?.focus(js("({ preventScroll: true })"))
+    }
+
+    private fun renderRecipePage(recipeId: String) {
+        val page = Views.recipePage(app.data, recipeId)
+        content.add(el("div", "editor-bar") {
+            add(button("‹", "icon") {
+                setAttribute("aria-label", Strings.BACK_TO_RECIPES)
+                onClick { closeRecipePage() }
+            })
+            if (page != null) {
+                add(el("span", "spacer"))
+                add(button(if (page.isFavorite) "♥" else "♡", "icon heart-button") {
+                    id = "favorite"
+                    setAttribute("aria-label", Strings.FAVORITE)
+                    setAttribute("aria-pressed", page.isFavorite.toString())
+                    onClick {
+                        change({ Edits.setFavorite(it, recipeId, !page.isFavorite, Date.now().toLong()) }) {
+                            render()
+                            (document.getElementById("favorite") as HTMLElement?)?.focus()
+                        }
+                    }
+                })
+            }
+        })
+        if (page == null) {
+            content.add(el("p", "note", Strings.RECIPE_NOT_FOUND))
+            return
+        }
+        content.add(el("article", "recipe") {
+            add(el("h2", "recipe-name", page.name))
+            page.categoryName?.let { add(el("p", "muted", it)) }
+            val facts = listOfNotNull(
+                page.prepMinutes?.let(Strings::prepMinutes),
+                page.cookMinutes?.let(Strings::cookMinutes),
+                page.servings?.let(Strings::serves),
+                page.calories?.let(Strings::calories),
+            )
+            if (facts.isNotEmpty()) add(el("p", text = facts.joinToString(" · ")))
+            if (page.tags.isNotEmpty()) add(el("p", "tags", page.tags.joinToString(" ") { "#$it" }))
+            if (!page.isComplete) add(el("p", "hint", Strings.RECIPE_INCOMPLETE_HINT))
+            add(el("h3", text = Strings.INGREDIENTS))
+            if (page.ingredients.isEmpty()) add(el("p", "muted", Strings.NO_INGREDIENTS))
+            add(el("ul", "ingredients") {
+                page.ingredients.forEach { line ->
+                    add(el("li") {
+                        add(el("span", "amount", line.amount.orEmpty()))
+                        add(el("span", text = listOfNotNull(line.name, line.prep).joinToString(", ")))
+                    })
+                }
+            })
+            add(el("h3", text = Strings.DIRECTIONS))
+            if (page.directions.isEmpty()) add(el("p", "muted", Strings.NO_DIRECTIONS))
+            add(el("ol", "steps") { page.directions.forEach { add(el("li", text = it)) } })
+            if (page.notes.isNotBlank()) {
+                add(el("h3", text = Strings.NOTES))
+                add(el("p", "notes", page.notes))
+            }
+            page.sourceUrl?.let {
+                add(el("h3", text = Strings.SOURCE))
+                add(el("p", "source", it))
+            }
+        })
+    }
 
     private fun renderShop() {
         if (noData()) return

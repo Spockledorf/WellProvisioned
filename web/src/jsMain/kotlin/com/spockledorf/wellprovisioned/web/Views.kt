@@ -20,15 +20,18 @@ import com.spockledorf.wellprovisioned.domain.platform.LocalDate
 import com.spockledorf.wellprovisioned.domain.platform.isBefore
 import com.spockledorf.wellprovisioned.domain.platform.parseDate
 import com.spockledorf.wellprovisioned.domain.platform.plusDays
+import com.spockledorf.wellprovisioned.domain.quantity.QuantityFormatter
 import com.spockledorf.wellprovisioned.domain.quantity.QuantityLine
 import com.spockledorf.wellprovisioned.domain.quantity.UnitCatalog
 import com.spockledorf.wellprovisioned.domain.recipes.RecipeFilter
 import com.spockledorf.wellprovisioned.domain.recipes.filterBy
+import com.spockledorf.wellprovisioned.domain.shopping.ShoppingListAggregator
 import com.spockledorf.wellprovisioned.domain.shopping.ShoppingSections
 import com.spockledorf.wellprovisioned.domain.shopping.arrangeShoppingList
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.ListSerializer
+import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.json.Json
 
 /** What the screens show, from the data as stored (backup rows), with the shared rules. No page code. */
@@ -110,12 +113,82 @@ internal object Views {
         }
     }
 
+    private fun catalog(data: BackupFile) = UnitCatalog(
+        data.units.map { UnitDef(it.id, it.singular, it.plural, it.abbr, it.dimension, it.toBase, it.system, it.isBuiltIn) },
+    )
+
+    /** One recipe in the list. */
+    data class RecipeRow(val id: String, val name: String, val categoryName: String?, val tags: List<String>, val isFavorite: Boolean, val isComplete: Boolean)
+
+    /** The Recipes tab: by name, as on Android, matching [query] in the name or tags, and only favorites when asked. */
+    fun recipeList(data: BackupFile, query: String, favoritesOnly: Boolean): List<RecipeRow> {
+        val categories = data.categories.associate { it.id to it.name }
+        val tagNames = data.tags.associate { it.id to it.name }
+        val tags = data.recipeTags.groupBy({ it.recipeId }, { tagNames[it.tagId] }).mapValues { (_, names) -> names.filterNotNull().sortedWith(String.CASE_INSENSITIVE_ORDER) }
+        val summaries = data.recipes.map { RecipeSummary(it.id, it.name, it.categoryId, it.isFavorite, it.isComplete, tags[it.id].orEmpty()) }
+        return summaries.filterBy(RecipeFilter(query = query, favoritesOnly = favoritesOnly))
+            .sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.name })
+            .map { RecipeRow(it.id, it.name, it.categoryId?.let(categories::get), it.tags, it.isFavorite, it.isComplete) }
+    }
+
+    /** One ingredient as shown: "1/2 tsp" "Salt" "minced". */
+    data class IngredientLine(val amount: String?, val name: String, val prep: String?)
+
+    /** A recipe page. */
+    data class RecipePage(
+        val id: String,
+        val name: String,
+        val categoryName: String?,
+        val prepMinutes: Int?,
+        val cookMinutes: Int?,
+        val servings: Int?,
+        val calories: Int?,
+        val tags: List<String>,
+        val isFavorite: Boolean,
+        val isComplete: Boolean,
+        val ingredients: List<IngredientLine>,
+        val directions: List<String>,
+        val notes: String,
+        val sourceUrl: String?,
+    )
+
+    private val steps = ListSerializer(String.serializer())
+
+    /** A recipe as Android's recipe page shows it, amounts in the units this phone uses. Null when it no longer exists. */
+    fun recipePage(data: BackupFile, id: String): RecipePage? {
+        val recipe = data.recipes.firstOrNull { it.id == id } ?: return null
+        val catalog = catalog(data)
+        val units = ShoppingListAggregator(catalog, preferMetric = data.settings.unitPreference == "METRIC")
+        val names = data.ingredients.associate { it.id to it.name }
+        val tagNames = data.tags.associate { it.id to it.name }
+        return RecipePage(
+            id = recipe.id,
+            name = recipe.name,
+            categoryName = data.categories.firstOrNull { it.id == recipe.categoryId }?.name,
+            prepMinutes = recipe.prepMinutes,
+            cookMinutes = recipe.cookMinutes,
+            servings = recipe.servings,
+            calories = recipe.calories,
+            tags = data.recipeTags.filter { it.recipeId == id }.mapNotNull { tagNames[it.tagId] }.sortedWith(String.CASE_INSENSITIVE_ORDER),
+            isFavorite = recipe.isFavorite,
+            isComplete = recipe.isComplete,
+            ingredients = data.recipeIngredients.filter { it.recipeId == id }.sortedBy { it.sortOrder }.map { row ->
+                IngredientLine(
+                    amount = row.quantity?.let { QuantityFormatter.format(units.inPreferredUnits(QuantityLine(it, row.unitId?.let(catalog::byId)))) },
+                    name = names[row.ingredientId].orEmpty(),
+                    prep = row.prep?.takeIf { it.isNotBlank() },
+                )
+            },
+            directions = runCatching { json.decodeFromString(steps, recipe.directionsJson) }.getOrDefault(emptyList()).filter { it.isNotBlank() },
+            notes = recipe.notes,
+            sourceUrl = recipe.sourceUrl?.takeIf { it.isNotBlank() },
+        )
+    }
+
     /** The current shopping list (the app keeps one), grouped by aisle and sorted as on Android. */
     fun shopping(data: BackupFile): ShoppingSections {
         val list = data.shoppingLists.maxByOrNull { it.generatedAt }
-        val catalog = UnitCatalog(
-            data.units.map { UnitDef(it.id, it.singular, it.plural, it.abbr, it.dimension, it.toBase, it.system, it.isBuiltIn) },
-        )
+        val catalog = catalog(data)
         val items = data.shoppingItems.filter { it.listId == list?.id }.map { it.toItem(catalog) }
         return arrangeShoppingList(items, data.aisles.map { Aisle(it.id, it.name, it.sortOrder) })
     }

@@ -7,6 +7,7 @@ import com.spockledorf.wellprovisioned.domain.sync.SyncProblem
 internal object Strings {
     const val APP_NAME = "Well Provisioned"
     const val TAB_PLAN = "Plan"
+    const val TAB_RECIPES = "Recipes"
     const val TAB_SHOP = "Shop"
     const val TAB_SYNC = "Sync"
 
@@ -58,6 +59,31 @@ internal object Strings {
         MealSlot.DINNER -> "Dinner"
         MealSlot.SNACK -> "Snack"
     }
+
+    // Recipes, worded as Android's.
+    const val RECIPES_EMPTY_TITLE = "No recipes yet"
+    const val RECIPES_EMPTY_MESSAGE = "Add recipes on your Android phone, then sync."
+    const val RECIPES_SEARCH = "Search recipes"
+    const val RECIPES_FAVORITES = "Favorites"
+    const val RECIPES_NO_MATCHES_TITLE = "No recipes match"
+    const val RECIPES_NO_MATCHES_MESSAGE = "Try other words, or clear the filters."
+    const val RECIPES_CLEAR_FILTERS = "Clear filters"
+    const val RECIPES_INCOMPLETE = "Incomplete"
+    const val FAVORITE = "Favorite"
+    const val BACK_TO_RECIPES = "Back to recipes"
+    const val RECIPE_NOT_FOUND = "This recipe no longer exists."
+    const val RECIPE_INCOMPLETE_HINT = "Incomplete: add at least one ingredient and one direction step."
+    fun prepMinutes(minutes: Int) = "Prep $minutes min"
+    fun cookMinutes(minutes: Int) = "Cook $minutes min"
+    fun serves(count: Int) = "Serves $count"
+    fun calories(count: Int) = "$count cal"
+    const val INGREDIENTS = "Ingredients"
+    const val DIRECTIONS = "Directions"
+    const val NOTES = "Notes"
+    const val SOURCE = "Source"
+    const val NO_INGREDIENTS = "No ingredients yet."
+    const val NO_DIRECTIONS = "No directions yet."
+    const val RECIPES_NOTE = "Adding and changing recipes on this phone comes in a later version; for now, do it on Android and sync."
 
     const val SHOP_TITLE = "Shopping list"
     const val SHOP_EMPTY_TITLE = "Your shopping list is empty"

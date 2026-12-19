@@ -29,6 +29,13 @@ internal object Edits {
         )
     }
 
+    /** Adds a recipe to the favorites or takes it off, as Android's heart does. */
+    fun setFavorite(data: BackupFile, recipeId: String, favorite: Boolean, now: Long): BackupFile {
+        val recipe = data.recipes.firstOrNull { it.id == recipeId } ?: return data
+        if (recipe.isFavorite == favorite) return data
+        return data.copy(recipes = data.recipes.map { if (it.id == recipeId) it.copy(isFavorite = favorite, updatedAt = now) else it })
+    }
+
     /** What the slot editor saves: one kind of meal and what goes with it. */
     data class Meal(
         val type: MealEntryType,
