@@ -107,7 +107,7 @@ public class PlanViewModel @Inject constructor(
     private val weekOffset = MutableStateFlow(0L)
     private val events = Channel<PlanEvent>(Channel.BUFFERED)
     private var lastCopied: List<String> = emptyList()
-    private var lastCleared: MealPlanEntry? = null
+    private var lastCleared: List<MealPlanEntry> = emptyList()
 
     public val eventFlow: Flow<PlanEvent> = events.receiveAsFlow()
 
@@ -199,18 +199,19 @@ public class PlanViewModel @Inject constructor(
     /** Clears a slot and offers undo. The slot editor asks for this through navigation. */
     public fun clearSlot(date: LocalDate, slot: MealSlot) {
         viewModelScope.launch {
-            val existing = plan.entries(date, date).firstOrNull { it.slot == slot } ?: return@launch
-            plan.clearSlot(date, slot)
-            lastCleared = existing
+            val cleared = plan.clearSlot(date, slot)
+            if (cleared.isEmpty()) return@launch
+            lastCleared = cleared
             events.send(PlanEvent.Cleared(slot))
         }
     }
 
     public fun undoClear() {
-        val entry = lastCleared ?: return
-        lastCleared = null
+        val entries = lastCleared
+        lastCleared = emptyList()
+        if (entries.isEmpty()) return
         viewModelScope.launch {
-            plan.setEntry(entry).onFailure { events.send(PlanEvent.UndoFailed) }
+            if (plan.restoreEntries(entries) < entries.size) events.send(PlanEvent.UndoFailed)
         }
     }
 

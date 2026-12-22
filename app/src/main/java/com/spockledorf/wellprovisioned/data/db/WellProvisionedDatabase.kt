@@ -70,6 +70,6 @@ public abstract class WellProvisionedDatabase : RoomDatabase() {
         public const val NAME: String = "well_provisioned.db"
 
         /** Schema version. Bumping it needs a migration in [Migrations] and an exported schema. */
-        public const val VERSION: Int = 3
+        public const val VERSION: Int = 4
     }
 }

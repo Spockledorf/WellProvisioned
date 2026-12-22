@@ -67,7 +67,7 @@ class DaoTest : DatabaseTest() {
         db.recipeDao().upsert(recipe("tacos"))
         db.mealPlanDao().insert(entry("e1", recipeId = "tacos"))
         db.recipeDao().delete("tacos")
-        assertNull(db.mealPlanDao().inSlot(day, MealSlot.DINNER)!!.recipeId)
+        assertNull(db.mealPlanDao().inMeal(day, MealSlot.DINNER).single().recipeId)
     }
 
     @Test
@@ -81,12 +81,13 @@ class DaoTest : DatabaseTest() {
     }
 
     @Test
-    fun onePlanEntryPerDateAndSlot() = runTest {
-        db.mealPlanDao().replaceSlot(entry("e1"))
-        db.mealPlanDao().replaceSlot(entry("e2"))
-        db.mealPlanDao().replaceSlot(entry("e3", slot = MealSlot.LUNCH))
+    fun aMealHoldsSeveralEntriesInPositionOrder() = runTest {
+        db.mealPlanDao().insert(entry("e1").copy(position = 1))
+        db.mealPlanDao().insert(entry("e2").copy(position = 0))
+        db.mealPlanDao().insert(entry("e3", slot = MealSlot.LUNCH))
         val entries = db.mealPlanDao().range(day, day)
-        assertEquals(listOf("e3", "e2"), entries.map { it.id }) // meal order: lunch before dinner
+        assertEquals(listOf("e3", "e2", "e1"), entries.map { it.id }) // lunch before dinner, then by position
+        assertEquals(listOf("e2", "e1"), db.mealPlanDao().inMeal(day, MealSlot.DINNER).map { it.id })
     }
 
     @Test

@@ -104,12 +104,12 @@ internal object Mappers {
     fun MealPlanEntry.toEntity() = MealPlanEntryEntity(
         id = id, date = date, slot = slot, type = type, recipeId = recipeId, text = text,
         leftoversFromEntryId = leftoversFromEntryId, servingsOverride = servingsOverride,
-        createdAt = createdAt, updatedAt = updatedAt,
+        createdAt = createdAt, updatedAt = updatedAt, position = position,
     )
 
     fun MealPlanEntryEntity.toDomain() = MealPlanEntry(
         date = date, slot = slot, type = type, recipeId = recipeId, servingsOverride = servingsOverride,
         text = text, leftoversFromEntryId = leftoversFromEntryId, id = id,
-        createdAt = createdAt, updatedAt = updatedAt,
+        createdAt = createdAt, updatedAt = updatedAt, position = position,
     )
 }

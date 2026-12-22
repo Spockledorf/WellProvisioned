@@ -65,7 +65,7 @@ class BackupRoundTripTest : DatabaseTest() {
         return BackupManager(db, settings, clock)
     }
 
-    /** Sample recipes and week, a leftovers link, a shopping list with state, and settings. */
+    /** Sample recipes and week, a meal with two items, a leftovers link, a shopping list with state, and settings. */
     private suspend fun fillEverything() {
         val reference = RoomReferenceDataRepository(db.referenceDataDao())
         val recipes = RoomRecipeRepository(db, clock)
@@ -77,6 +77,8 @@ class BackupRoundTripTest : DatabaseTest() {
         plan.setEntry(
             MealPlanEntry(monday.plusDays(1), MealSlot.BREAKFAST, MealEntryType.LEFTOVERS, leftoversFromEntryId = dinner.id),
         ).getOrThrow()
+        // Several items in one meal (M12), kept with their order.
+        plan.addEntry(MealPlanEntry(monday, MealSlot.DINNER, MealEntryType.NOTE, text = "Salad")).getOrThrow()
         recipes.setFavorite(SampleDataLoader.recipeId("Easy Pancakes"), true)
         ShoppingListGenerator(
             plan, recipes, RoomIngredientRepository(db.ingredientDao()), reference, settings, shopping,

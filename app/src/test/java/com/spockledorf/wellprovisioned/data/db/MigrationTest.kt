@@ -128,6 +128,28 @@ class MigrationTest {
     }
 
     @Test
+    fun version3To4LetsAMealHoldSeveralItems() {
+        createVersion(3) {
+            execSQL(
+                "INSERT INTO meal_plan_entries (id, date, slot, type, recipeId, text, leftoversFromEntryId, " +
+                    "servingsOverride, createdAt, updatedAt) VALUES ('e1', '2026-12-15', 'DINNER', 'NOTE', NULL, 'Chili', NULL, NULL, 1, 1)",
+            )
+        }
+        val db = openCurrent()
+        assertEquals(WellProvisionedDatabase.VERSION, db.openHelper.readableDatabase.version)
+        db.openHelper.readableDatabase.query("SELECT position FROM meal_plan_entries WHERE id = 'e1'").use {
+            it.moveToFirst()
+            assertEquals(0, it.getInt(0))
+        }
+        // A second item in the same meal is now allowed.
+        db.openHelper.writableDatabase.execSQL(
+            "INSERT INTO meal_plan_entries (id, date, slot, type, recipeId, text, leftoversFromEntryId, " +
+                "servingsOverride, createdAt, updatedAt, position) VALUES ('e2', '2026-12-15', 'DINNER', 'NOTE', NULL, 'Salad', NULL, NULL, 2, 2, 1)",
+        )
+        assertEquals(2, db.count("meal_plan_entries"))
+    }
+
+    @Test
     fun theLatestExportedSchemaIsTheCurrentVersion() {
         val latest = listOf("schemas", "app/schemas")
             .map { File(it, WellProvisionedDatabase::class.qualifiedName!!) }

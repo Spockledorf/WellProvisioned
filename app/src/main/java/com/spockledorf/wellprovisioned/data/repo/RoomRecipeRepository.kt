@@ -143,7 +143,7 @@ public class RoomRecipeRepository @Inject constructor(
             db.withTransaction {
                 deleted.planEntries.forEach { original ->
                     val current = plan.byId(original.id)
-                    if (current != null && current.type == MealEntryType.NOTE) plan.replaceSlot(original.toEntity())
+                    if (current != null && current.type == MealEntryType.NOTE) plan.update(original.toEntity())
                 }
             }
         }

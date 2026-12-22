@@ -45,5 +45,19 @@ public object Migrations {
         }
     }
 
-    public val ALL: Array<Migration> = arrayOf(MIGRATION_1_2, MIGRATION_2_3)
+    /**
+     * Version 4 (M12): a meal holds several items. The unique index on (date, slot) becomes a
+     * plain one, and each item gets a position; existing items are each first in their meal.
+     */
+    public val MIGRATION_3_4: Migration = object : Migration(3, 4) {
+        override fun migrate(connection: SQLiteConnection) {
+            connection.execSQL("ALTER TABLE `meal_plan_entries` ADD COLUMN `position` INTEGER NOT NULL DEFAULT 0")
+            connection.execSQL("DROP INDEX IF EXISTS `index_meal_plan_entries_date_slot`")
+            connection.execSQL(
+                "CREATE INDEX IF NOT EXISTS `index_meal_plan_entries_date_slot` ON `meal_plan_entries` (`date`, `slot`)",
+            )
+        }
+    }
+
+    public val ALL: Array<Migration> = arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
 }

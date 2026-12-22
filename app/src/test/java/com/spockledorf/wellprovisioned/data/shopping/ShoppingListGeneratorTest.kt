@@ -15,9 +15,9 @@ import com.spockledorf.wellprovisioned.data.repo.RoomShoppingListRepository
 import com.spockledorf.wellprovisioned.data.seed.ReferenceDataSeeder
 import com.spockledorf.wellprovisioned.data.seed.SampleDataLoader
 import com.spockledorf.wellprovisioned.data.seed.SeedSource
-import com.spockledorf.wellprovisioned.domain.model.MealEntryType
 import com.spockledorf.wellprovisioned.domain.model.MealPlanEntry
 import com.spockledorf.wellprovisioned.domain.model.MealSlot
+import com.spockledorf.wellprovisioned.domain.model.MealEntryType
 import com.spockledorf.wellprovisioned.domain.model.PantryItem
 import com.spockledorf.wellprovisioned.domain.model.ShoppingStatus
 import com.spockledorf.wellprovisioned.domain.model.UnitPreference
@@ -102,6 +102,18 @@ class ShoppingListGeneratorTest : DatabaseTest() {
         assertEquals(monday to monday.plusDays(6), list.startDate to list.endDate)
         val text = ShoppingListText.format("List", sections, "Other", "plus some")
         assertTrue(text, text.contains("DAIRY & EGGS\n[ ] Egg: 1 large\n[ ] Milk: 1 cup"))
+    }
+
+    @Test
+    fun everyRecipeInAMealCountsWithItsOwnServings() = runTest {
+        val generator = setUp()
+        // A second helping of the sample pancakes in the same meal, at double servings (M12).
+        val pancakes = plan.entries(monday, monday.plusDays(6)).first { it.recipeId == SampleDataLoader.recipeId("Easy Pancakes") }
+        plan.addEntry(pancakes.copy(id = "second", servingsOverride = 8, createdAt = 0)).getOrThrow()
+        generator.generate(week).getOrThrow()
+        val flour = currentItems().single { it.displayName == "All-purpose flour" }
+        // 1 cup for the first, 2 cups for the doubled second.
+        assertEquals("3 cups", QuantityFormatter.format(flour.lines.single()))
     }
 
     @Test

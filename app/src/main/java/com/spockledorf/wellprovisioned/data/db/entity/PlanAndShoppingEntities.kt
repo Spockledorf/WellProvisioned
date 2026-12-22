@@ -1,5 +1,6 @@
 package com.spockledorf.wellprovisioned.data.db.entity
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.ForeignKey
 import androidx.room.Index
@@ -9,7 +10,7 @@ import com.spockledorf.wellprovisioned.domain.model.MealSlot
 import com.spockledorf.wellprovisioned.domain.model.ShoppingStatus
 import java.time.LocalDate
 
-/** One thing per (date, slot) in the MVP. */
+/** One item of a meal; a meal (date, slot) holds any number since database version 4 (M12), in [position] order. */
 @Entity(
     tableName = "meal_plan_entries",
     foreignKeys = [
@@ -27,7 +28,7 @@ import java.time.LocalDate
         ),
     ],
     indices = [
-        Index(value = ["date", "slot"], unique = true),
+        Index(value = ["date", "slot"]),
         Index("recipeId"),
         Index("leftoversFromEntryId"),
     ],
@@ -43,6 +44,8 @@ public data class MealPlanEntryEntity(
     val servingsOverride: Int?,
     val createdAt: Long,
     val updatedAt: Long,
+    /** Order within the meal, from 0. */
+    @ColumnInfo(defaultValue = "0") val position: Int = 0,
 )
 
 @Entity(tableName = "shopping_lists", indices = [Index("generatedAt")])

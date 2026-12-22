@@ -78,13 +78,13 @@ internal fun BackupRecipeIngredient.Companion.of(e: RecipeIngredientEntity) =
     BackupRecipeIngredient(e.id, e.recipeId, e.sortOrder, e.quantity, e.unitId, e.ingredientId, e.prep)
 
 internal fun BackupPlanEntry.toEntity() = MealPlanEntryEntity(
-    id, LocalDate.parse(date), slot, type, recipeId, text, leftoversFromEntryId, servingsOverride, createdAt, updatedAt,
+    id, LocalDate.parse(date), slot, type, recipeId, text, leftoversFromEntryId, servingsOverride, createdAt, updatedAt, position,
 )
 
 internal fun BackupPlanEntry.Companion.of(e: MealPlanEntryEntity) =
     BackupPlanEntry(
         e.id, e.date.toString(), e.slot, e.type, e.recipeId, e.text, e.leftoversFromEntryId, e.servingsOverride,
-        e.createdAt, e.updatedAt,
+        e.createdAt, e.updatedAt, e.position,
     )
 
 internal fun BackupShoppingList.toEntity() = ShoppingListEntity(id, LocalDate.parse(startDate), LocalDate.parse(endDate), generatedAt)

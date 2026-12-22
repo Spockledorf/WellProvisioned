@@ -97,6 +97,73 @@ class OtherRepositoriesTest : RepositoryTest() {
     }
 
     @Test
+    fun aMealHoldsSeveralItemsThatCanBeAddedMovedAndRemoved() = runTest {
+        RoomRecipeRepository(db, clock).saveRecipe(Recipe(id = "chili", name = "Chili"))
+        RoomRecipeRepository(db, clock).saveRecipe(Recipe(id = "cornbread", name = "Cornbread"))
+        val chili = plan.addEntry(MealPlanEntry(date = day, slot = MealSlot.DINNER, type = MealEntryType.RECIPE, recipeId = "chili")).getOrThrow()
+        val bread = plan.addEntry(MealPlanEntry(date = day, slot = MealSlot.DINNER, type = MealEntryType.RECIPE, recipeId = "cornbread", servingsOverride = 8)).getOrThrow()
+        val salad = plan.addEntry(MealPlanEntry(date = day, slot = MealSlot.DINNER, type = MealEntryType.NOTE, text = " Salad ")).getOrThrow()
+        assertTrue(plan.addEntry(MealPlanEntry(date = day, slot = MealSlot.DINNER, type = MealEntryType.RECIPE, recipeId = "gone")).isFailure)
+        assertEquals(listOf(0, 1, 2), listOf(chili, bread, salad).map { it.position })
+        assertEquals("Salad", salad.text)
+        assertEquals(listOf(chili.id, bread.id, salad.id), plan.entries(day, day).map { it.id })
+
+        plan.moveEntry(salad.id, -1)
+        assertEquals(listOf(chili.id, salad.id, bread.id), plan.entries(day, day).map { it.id })
+        plan.moveEntry(chili.id, -1) // already first
+        plan.moveEntry(bread.id, +1) // already last
+        assertEquals(listOf(chili.id, salad.id, bread.id), plan.entries(day, day).map { it.id })
+
+        // Editing one item by id leaves the others and its place.
+        plan.setEntry(bread.copy(servingsOverride = 6)).getOrThrow()
+        assertEquals(listOf(chili.id, salad.id, bread.id), plan.entries(day, day).map { it.id })
+        assertEquals(6, plan.entries(day, day).last().servingsOverride)
+
+        val removed = plan.removeEntry(salad.id)!!
+        assertEquals(listOf(chili.id, bread.id), plan.entries(day, day).map { it.id })
+        assertEquals(1, plan.restoreEntries(listOf(removed)))
+        assertEquals(listOf(chili.id, salad.id, bread.id), plan.entries(day, day).map { it.id })
+        assertNull(plan.removeEntry("nothing"))
+    }
+
+    @Test
+    fun setEntryWithANewIdReplacesOnlyTheFirstItem() = runTest {
+        val first = plan.addEntry(MealPlanEntry(date = day, slot = MealSlot.DINNER, type = MealEntryType.NOTE, text = "Soup")).getOrThrow()
+        val second = plan.addEntry(MealPlanEntry(date = day, slot = MealSlot.DINNER, type = MealEntryType.NOTE, text = "Bread")).getOrThrow()
+        plan.setEntry(MealPlanEntry(date = day, slot = MealSlot.DINNER, type = MealEntryType.EAT_OUT, id = "new")).getOrThrow()
+        assertEquals(listOf("new", second.id), plan.entries(day, day).map { it.id })
+        // Putting the first back (an undo) replaces what took its place.
+        plan.setEntry(first).getOrThrow()
+        assertEquals(listOf(first.id, second.id), plan.entries(day, day).map { it.id })
+    }
+
+    @Test
+    fun clearingAMealRemovesAllItsItemsAndUndoBringsThemBack() = runTest {
+        RoomRecipeRepository(db, clock).saveRecipe(Recipe(id = "chili", name = "Chili"))
+        val chili = plan.addEntry(MealPlanEntry(date = day, slot = MealSlot.DINNER, type = MealEntryType.RECIPE, recipeId = "chili")).getOrThrow()
+        plan.addEntry(MealPlanEntry(date = day, slot = MealSlot.DINNER, type = MealEntryType.NOTE, text = "Salad")).getOrThrow()
+        val leftovers = plan.addEntry(MealPlanEntry(date = day.plusDays(1), slot = MealSlot.LUNCH, type = MealEntryType.LEFTOVERS, leftoversFromEntryId = chili.id)).getOrThrow()
+        val cleared = plan.clearSlot(day, MealSlot.DINNER)
+        assertEquals(2, cleared.size)
+        assertEquals(listOf(leftovers.id), plan.entries(day, day.plusDays(1)).map { it.id })
+        assertEquals(2, plan.restoreEntries(cleared))
+        assertEquals(listOf(chili.id, cleared[1].id), plan.entries(day, day).map { it.id })
+        assertEquals("already back", 0, plan.restoreEntries(cleared))
+    }
+
+    @Test
+    fun copyingAWholeMealAddsAllItsItems() = runTest {
+        val added = plan.addEntries(
+            listOf(
+                MealPlanEntry(date = day, slot = MealSlot.DINNER, type = MealEntryType.NOTE, text = "Soup", position = 0),
+                MealPlanEntry(date = day, slot = MealSlot.DINNER, type = MealEntryType.NOTE, text = "Bread", position = 1),
+            ),
+        )
+        assertEquals(2, added.size)
+        assertEquals(listOf("Soup", "Bread"), plan.entries(day, day).map { it.text })
+    }
+
+    @Test
     fun noteTextIsTrimmedAndServingsOnlyApplyToRecipes() = runTest {
         plan.setEntry(MealPlanEntry(date = day, slot = MealSlot.LUNCH, type = MealEntryType.NOTE, text = " Chicken salad ", servingsOverride = 4)).getOrThrow()
         val entry = plan.entries(day, day).single()
