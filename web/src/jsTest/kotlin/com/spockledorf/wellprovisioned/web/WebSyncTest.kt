@@ -171,7 +171,7 @@ class WebSyncTest {
     fun meals_planned_on_the_phone_and_on_android_both_reach_the_gist() = runAsync {
         androidUploads(data("Chili", "Soup"))
         sync.connect(TOKEN, GIST_ID, Fixtures.PASSPHRASE)
-        app.edit { Edits.setMeal(it, "2026-12-15", MealSlot.DINNER, Edits.Meal(MealEntryType.RECIPE, recipeId = "Soup"), now = 50) }
+        app.edit { Edits.saveItem(it, "2026-12-15", MealSlot.DINNER, null, Edits.Meal(MealEntryType.RECIPE, recipeId = "Soup"), now = 50) }
         androidUploads(
             data("Chili", "Soup").copy(
                 mealPlanEntries = listOf(BackupPlanEntry("a1", "2026-12-16", MealSlot.DINNER, MealEntryType.NOTE, text = "Tacos", createdAt = 60, updatedAt = 60)),

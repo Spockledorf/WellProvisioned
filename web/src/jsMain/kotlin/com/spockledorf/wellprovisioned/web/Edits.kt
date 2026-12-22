@@ -117,7 +117,7 @@ internal object Edits {
         return data.copy(recipes = data.recipes.map { if (it.id == recipeId) it.copy(isFavorite = favorite, updatedAt = now) else it })
     }
 
-    /** What the slot editor saves: one kind of meal and what goes with it. */
+    /** What the slot editor saves: one item of a meal, its kind and what goes with it. */
     data class Meal(
         val type: MealEntryType,
         val recipeId: String? = null,
@@ -125,63 +125,96 @@ internal object Edits {
         val leftoversFromEntryId: String? = null,
     )
 
-    /** The first item of a meal, in meal order. */
-    fun entryIn(data: BackupFile, date: String, slot: MealSlot): BackupPlanEntry? =
-        data.mealPlanEntries.filter { it.date == date && it.slot == slot }.minWithOrNull(compareBy<BackupPlanEntry> { it.position }.thenBy { it.createdAt }.thenBy { it.id })
+    private val MEAL_ORDER = compareBy<BackupPlanEntry> { it.position }.thenBy { it.createdAt }.thenBy { it.id }
+
+    /** A meal's items in order (M12: any number). */
+    fun meal(data: BackupFile, date: String, slot: MealSlot): List<BackupPlanEntry> =
+        data.mealPlanEntries.filter { it.date == date && it.slot == slot }.sortedWith(MEAL_ORDER)
+
+    fun entry(data: BackupFile, id: String): BackupPlanEntry? = data.mealPlanEntries.firstOrNull { it.id == id }
 
     /**
-     * Fills a slot, replacing what was there, by the rules Android's database applies when it saves
-     * one: a recipe must exist, a note must have text, fields that don't belong to the kind are
-     * dropped, and the planned servings stay only while the recipe stays the same. Saving the same
-     * meal again changes nothing, so it doesn't sync for nothing.
+     * Saves one item of a meal by the rules Android's database applies: a recipe must exist, a
+     * note must have text, fields that don't belong to the kind are dropped, and the planned
+     * servings stay only while the recipe stays the same. [id] changes that item in place, keeping
+     * its place in the meal; null (or an id that is gone) adds a new item at the end of the meal.
+     * Saving the same item again changes nothing, so it doesn't sync for nothing.
      */
-    fun setMeal(data: BackupFile, date: String, slot: MealSlot, meal: Meal, now: Long, makeId: () -> String = ::newId): BackupFile {
-        val existing = entryIn(data, date, slot)
+    fun saveItem(
+        data: BackupFile,
+        date: String,
+        slot: MealSlot,
+        id: String?,
+        meal: Meal,
+        now: Long,
+        makeId: () -> String = ::newId,
+    ): BackupFile {
+        val existing = id?.let { entry(data, it) }
         val text = meal.text?.trim()?.ifEmpty { null }
         when (meal.type) {
             MealEntryType.RECIPE -> if (data.recipes.none { it.id == meal.recipeId }) return data
             MealEntryType.NOTE -> if (text == null) return data
             else -> Unit
         }
-        val id = existing?.id ?: makeId()
+        val entryId = existing?.id ?: makeId()
+        val sameMeal = existing != null && existing.date == date && existing.slot == slot
+        val position = if (sameMeal) existing!!.position else (meal(data, date, slot).maxOfOrNull { it.position } ?: -1) + 1
         val entry = BackupPlanEntry(
-            id = id,
+            id = entryId,
             date = date,
             slot = slot,
             type = meal.type,
             recipeId = meal.recipeId.takeIf { meal.type == MealEntryType.RECIPE },
             text = text.takeIf { meal.type == MealEntryType.NOTE || meal.type == MealEntryType.EAT_OUT },
-            leftoversFromEntryId = meal.leftoversFromEntryId.takeIf { meal.type == MealEntryType.LEFTOVERS && it != id },
+            leftoversFromEntryId = meal.leftoversFromEntryId.takeIf { meal.type == MealEntryType.LEFTOVERS && it != entryId },
             servingsOverride = existing?.servingsOverride
                 ?.takeIf { meal.type == MealEntryType.RECIPE && existing.type == MealEntryType.RECIPE && existing.recipeId == meal.recipeId },
             createdAt = existing?.createdAt ?: now,
             updatedAt = now,
+            position = position,
         )
         if (existing != null && entry == existing.copy(updatedAt = now)) return data
-        // Only this item is replaced: a meal may hold others since M12.
-        val others = data.mealPlanEntries.filterNot { it.id == existing?.id }
-        return data.copy(mealPlanEntries = others + entry.copy(position = existing?.position ?: 0))
+        return data.copy(mealPlanEntries = data.mealPlanEntries.filterNot { it.id == entryId } + entry)
     }
 
-    /** Empties a slot. The entry is returned too, so the page can offer to undo. */
-    fun clearSlot(data: BackupFile, date: String, slot: MealSlot): Pair<BackupFile, BackupPlanEntry?> {
-        val existing = entryIn(data, date, slot) ?: return data to null
+    /** Takes one item off its meal. The item is returned too, so the page can offer to undo. */
+    fun removeItem(data: BackupFile, id: String): Pair<BackupFile, BackupPlanEntry?> {
+        val existing = entry(data, id) ?: return data to null
         return data.copy(mealPlanEntries = data.mealPlanEntries - existing) to existing
     }
 
-    /** Undo for [clearSlot]: puts the entry back, unless something else has filled the slot since. */
+    /**
+     * Undo for [removeItem]: puts the item back where it was, unless it is back already or its
+     * recipe has been deleted since. A leftovers source that is gone too is dropped.
+     */
     fun restore(data: BackupFile, entry: BackupPlanEntry, now: Long): BackupFile {
-        if (entryIn(data, entry.date, entry.slot) != null) return data
-        return data.copy(mealPlanEntries = data.mealPlanEntries + entry.copy(updatedAt = now))
+        if (entry(data, entry.id) != null) return data
+        if (entry.type == MealEntryType.RECIPE && data.recipes.none { it.id == entry.recipeId }) return data
+        val source = entry.leftoversFromEntryId?.takeIf { entry(data, it) != null }
+        return data.copy(mealPlanEntries = data.mealPlanEntries + entry.copy(leftoversFromEntryId = source, updatedAt = now))
+    }
+
+    /** Moves an item [by] places in its meal (-1 up, +1 down), as Android does; past either end, nothing. */
+    fun moveItem(data: BackupFile, id: String, by: Int, now: Long): BackupFile {
+        val item = entry(data, id) ?: return data
+        val meal = meal(data, item.date, item.slot).toMutableList()
+        val from = meal.indexOfFirst { it.id == id }
+        val to = from + by
+        if (by == 0 || to !in meal.indices) return data
+        meal.add(to, meal.removeAt(from))
+        val renumbered = meal.mapIndexed { index, row ->
+            if (row.position != index || row.id == id) row.copy(position = index, updatedAt = now) else row
+        }.associateBy { it.id }
+        return data.copy(mealPlanEntries = data.mealPlanEntries.map { renumbered[it.id] ?: it })
     }
 
     /**
-     * Changes the servings planned for a recipe meal, as Android's slot editor does: from 1 to 99,
+     * Changes the servings planned for a recipe item, as Android's slot editor does: from 1 to 99,
      * kept as an override only when it differs from what the recipe makes. A recipe that doesn't
      * say how many it serves isn't scaled, so it has no servings to change.
      */
-    fun changeServings(data: BackupFile, date: String, slot: MealSlot, delta: Int, now: Long): BackupFile {
-        val entry = entryIn(data, date, slot)?.takeIf { it.type == MealEntryType.RECIPE } ?: return data
+    fun changeServings(data: BackupFile, id: String, delta: Int, now: Long): BackupFile {
+        val entry = entry(data, id)?.takeIf { it.type == MealEntryType.RECIPE } ?: return data
         val own = data.recipes.firstOrNull { it.id == entry.recipeId }?.servings?.takeIf { it > 0 }
         val current = entry.servingsOverride?.takeIf { it > 0 } ?: own ?: return data
         val servings = (current + delta).coerceIn(1, MAX_SERVINGS)

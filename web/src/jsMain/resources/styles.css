@@ -53,6 +53,12 @@ button.cell {
   background: none; color: var(--fg); text-align: left; align-items: baseline;
 }
 button.cell .entry.none { color: var(--accent); }
+/* A meal with something: its items one under another, an Add button beside them (M12). */
+li.meal { display: flex; align-items: flex-start; }
+li.meal .items { flex: 1; min-width: 0; }
+li.meal button.add-item { flex: none; color: var(--accent); font-size: 1.4rem; }
+.order { display: flex; align-items: center; gap: 4px; margin-top: 12px; }
+.order .help { flex: 1; margin: 0; }
 .undo-bar { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 12px 0; padding: 4px 4px 4px 14px; border-radius: 12px; background: var(--card); border: 1px solid var(--line); }
 .editor-bar { display: flex; align-items: center; gap: 8px; margin-top: 8px; }
 .editor-bar h2 { margin: 0; }

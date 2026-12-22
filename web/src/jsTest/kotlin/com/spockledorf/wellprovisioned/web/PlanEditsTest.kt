@@ -33,73 +33,106 @@ class PlanEditsTest {
     )
 
     private val chili = Edits.Meal(MealEntryType.RECIPE, recipeId = "chili")
-    private fun BackupFile.at(date: String, slot: MealSlot) = Edits.entryIn(this, date, slot)
+    private fun BackupFile.dinner(date: String = "2026-12-14") = Edits.meal(this, date, MealSlot.DINNER)
 
     @Test
-    fun a_recipe_fills_an_empty_slot() {
-        val planned = Edits.setMeal(data, "2026-12-15", MealSlot.DINNER, Edits.Meal(MealEntryType.RECIPE, recipeId = "soup"), now = 50) { "new" }
-        assertEquals(
-            BackupPlanEntry("new", "2026-12-15", MealSlot.DINNER, MealEntryType.RECIPE, recipeId = "soup", createdAt = 50, updatedAt = 50),
-            planned.at("2026-12-15", MealSlot.DINNER),
-        )
+    fun a_recipe_fills_an_empty_meal() {
+        val planned = Edits.saveItem(data, "2026-12-15", MealSlot.DINNER, null, Edits.Meal(MealEntryType.RECIPE, recipeId = "soup"), now = 50) { "new" }
+        val entry = planned.dinner("2026-12-15").single()
+        assertEquals(BackupPlanEntry("new", "2026-12-15", MealSlot.DINNER, MealEntryType.RECIPE, recipeId = "soup", createdAt = 50, updatedAt = 50), entry)
         assertEquals(2, planned.mealPlanEntries.size)
     }
 
     @Test
-    fun changing_a_meal_keeps_its_id_and_its_servings_only_for_the_same_recipe() {
-        val note = Edits.setMeal(data, "2026-12-14", MealSlot.DINNER, Edits.Meal(MealEntryType.NOTE, text = "  Tacos  "), now = 50)
-        assertEquals(
-            BackupPlanEntry("e1", "2026-12-14", MealSlot.DINNER, MealEntryType.NOTE, text = "Tacos", createdAt = 10, updatedAt = 50),
-            note.at("2026-12-14", MealSlot.DINNER),
-        )
-        assertEquals(1, note.mealPlanEntries.size, "the slot is replaced, not added to")
-        val soup = Edits.setMeal(data, "2026-12-14", MealSlot.DINNER, Edits.Meal(MealEntryType.RECIPE, recipeId = "soup"), now = 50)
-        assertNull(soup.at("2026-12-14", MealSlot.DINNER)?.servingsOverride)
+    fun changing_an_item_keeps_its_id_and_its_servings_only_for_the_same_recipe() {
+        val note = Edits.saveItem(data, "2026-12-14", MealSlot.DINNER, "e1", Edits.Meal(MealEntryType.NOTE, text = "  Tacos  "), now = 50)
+        val changed = note.dinner().single()
+        assertEquals("e1", changed.id)
+        assertEquals("Tacos" to null, changed.text to changed.servingsOverride)
+        assertEquals(10L to 50L, changed.createdAt to changed.updatedAt)
+        val soup = Edits.saveItem(data, "2026-12-14", MealSlot.DINNER, "e1", Edits.Meal(MealEntryType.RECIPE, recipeId = "soup"), now = 50)
+        assertNull(soup.dinner().single().servingsOverride)
     }
 
     @Test
-    fun saving_the_same_meal_again_changes_nothing() {
-        assertSame(data, Edits.setMeal(data, "2026-12-14", MealSlot.DINNER, chili, now = 50))
+    fun saving_the_same_item_again_changes_nothing() {
+        assertSame(data, Edits.saveItem(data, "2026-12-14", MealSlot.DINNER, "e1", chili, now = 50))
     }
 
     @Test
     fun a_missing_recipe_or_an_empty_note_is_not_saved() {
-        assertSame(data, Edits.setMeal(data, "2026-12-15", MealSlot.DINNER, Edits.Meal(MealEntryType.RECIPE, recipeId = "gone"), now = 50))
-        assertSame(data, Edits.setMeal(data, "2026-12-15", MealSlot.DINNER, Edits.Meal(MealEntryType.NOTE, text = "   "), now = 50))
+        assertSame(data, Edits.saveItem(data, "2026-12-15", MealSlot.DINNER, null, Edits.Meal(MealEntryType.RECIPE, recipeId = "gone"), now = 50))
+        assertSame(data, Edits.saveItem(data, "2026-12-15", MealSlot.DINNER, null, Edits.Meal(MealEntryType.NOTE, text = "   "), now = 50))
     }
 
     @Test
     fun only_what_belongs_to_the_kind_is_kept() {
-        val out = Edits.setMeal(data, "2026-12-15", MealSlot.LUNCH, Edits.Meal(MealEntryType.EAT_OUT, recipeId = "chili", text = " "), now = 50) { "x" }
-        assertEquals(BackupPlanEntry("x", "2026-12-15", MealSlot.LUNCH, MealEntryType.EAT_OUT, createdAt = 50, updatedAt = 50), out.at("2026-12-15", MealSlot.LUNCH))
-        val leftovers = Edits.setMeal(data, "2026-12-15", MealSlot.LUNCH, Edits.Meal(MealEntryType.LEFTOVERS, text = "x", leftoversFromEntryId = "e1"), now = 50) { "y" }
-        assertEquals(BackupPlanEntry("y", "2026-12-15", MealSlot.LUNCH, MealEntryType.LEFTOVERS, leftoversFromEntryId = "e1", createdAt = 50, updatedAt = 50), leftovers.at("2026-12-15", MealSlot.LUNCH))
+        val out = Edits.saveItem(data, "2026-12-15", MealSlot.LUNCH, null, Edits.Meal(MealEntryType.EAT_OUT, recipeId = "chili", text = " "), now = 50) { "x" }
+        assertEquals(BackupPlanEntry("x", "2026-12-15", MealSlot.LUNCH, MealEntryType.EAT_OUT, createdAt = 50, updatedAt = 50), Edits.entry(out, "x"))
+        val leftovers = Edits.saveItem(data, "2026-12-15", MealSlot.LUNCH, null, Edits.Meal(MealEntryType.LEFTOVERS, text = "x", leftoversFromEntryId = "e1"), now = 50) { "y" }
+        assertEquals(BackupPlanEntry("y", "2026-12-15", MealSlot.LUNCH, MealEntryType.LEFTOVERS, leftoversFromEntryId = "e1", createdAt = 50, updatedAt = 50), Edits.entry(leftovers, "y"))
+    }
+
+    /** M12: Chili, then Soup and a "Salad" note added to the same dinner, each after the last. */
+    @Test
+    fun new_items_go_at_the_end_of_the_meal_and_can_be_moved() {
+        var ids = 0
+        val full = Edits.saveItem(
+            Edits.saveItem(data, "2026-12-14", MealSlot.DINNER, null, Edits.Meal(MealEntryType.RECIPE, recipeId = "soup"), now = 50) { "s" },
+            "2026-12-14", MealSlot.DINNER, null, Edits.Meal(MealEntryType.NOTE, text = "Salad"), now = 51,
+        ) { "n${ids++}" }
+        assertEquals(listOf("e1", "s", "n0"), full.dinner().map { it.id })
+        assertEquals(listOf(0, 1, 2), full.dinner().map { it.position })
+
+        val moved = Edits.moveItem(full, "n0", -1, now = 60)
+        assertEquals(listOf("e1", "n0", "s"), moved.dinner().map { it.id })
+        assertEquals(listOf(0, 1, 2), moved.dinner().map { it.position })
+        assertEquals(60L, Edits.entry(moved, "n0")!!.updatedAt)
+        assertSame(moved, Edits.moveItem(moved, "e1", -1, now = 70), "already first")
+        assertSame(moved, Edits.moveItem(moved, "s", 1, now = 70), "already last")
+
+        // Editing the middle one keeps its place.
+        val edited = Edits.saveItem(moved, "2026-12-14", MealSlot.DINNER, "n0", Edits.Meal(MealEntryType.NOTE, text = "Green salad"), now = 80)
+        assertEquals(listOf("e1", "n0", "s"), edited.dinner().map { it.id })
+        assertEquals("Green salad", Edits.entry(edited, "n0")!!.text)
     }
 
     @Test
-    fun clearing_can_be_undone_unless_the_slot_was_filled_since() {
-        val (empty, removed) = Edits.clearSlot(data, "2026-12-14", MealSlot.DINNER)
-        assertEquals(emptyList(), empty.mealPlanEntries)
-        assertEquals(data.mealPlanEntries.single().copy(updatedAt = 70), Edits.restore(empty, removed!!, now = 70).mealPlanEntries.single())
-        val refilled = Edits.setMeal(empty, "2026-12-14", MealSlot.DINNER, Edits.Meal(MealEntryType.NOTE, text = "Pizza"), now = 60)
-        assertSame(refilled, Edits.restore(refilled, removed, now = 70))
-        assertNull(Edits.clearSlot(data, "2026-12-15", MealSlot.DINNER).second)
+    fun removing_an_item_leaves_the_rest_and_can_be_undone_once() {
+        val two = Edits.saveItem(data, "2026-12-14", MealSlot.DINNER, null, Edits.Meal(MealEntryType.NOTE, text = "Bread"), now = 50) { "b" }
+        val (one, removed) = Edits.removeItem(two, "e1")
+        assertEquals(listOf("b"), one.dinner().map { it.id })
+        val back = Edits.restore(one, removed!!, now = 70)
+        assertEquals(listOf("e1", "b"), back.dinner().map { it.id })
+        assertEquals(70L, Edits.entry(back, "e1")!!.updatedAt)
+        assertSame(back, Edits.restore(back, removed, now = 80), "already back")
+        assertNull(Edits.removeItem(data, "nothing").second)
+        // A recipe deleted since can't come back as a recipe meal.
+        val noChili = one.copy(recipes = one.recipes.filterNot { it.id == "chili" })
+        assertSame(noChili, Edits.restore(noChili, removed, now = 90))
+    }
+
+    @Test
+    fun an_item_whose_id_is_gone_is_added_instead() {
+        val (empty, _) = Edits.removeItem(data, "e1")
+        val saved = Edits.saveItem(empty, "2026-12-14", MealSlot.DINNER, "e1", Edits.Meal(MealEntryType.NOTE, text = "Soup"), now = 50) { "new" }
+        assertEquals(listOf("new"), saved.dinner().map { it.id })
     }
 
     @Test
     fun servings_change_as_on_android() {
-        fun servings(file: BackupFile) = file.at("2026-12-14", MealSlot.DINNER)?.servingsOverride
-        assertEquals(9, servings(Edits.changeServings(data, "2026-12-14", MealSlot.DINNER, 1, now = 50)))
+        fun servings(file: BackupFile) = Edits.entry(file, "e1")?.servingsOverride
+        assertEquals(9, servings(Edits.changeServings(data, "e1", 1, now = 50)))
         // Back to what the recipe makes: no override.
-        val six = Edits.changeServings(Edits.changeServings(data, "2026-12-14", MealSlot.DINNER, -1, 50), "2026-12-14", MealSlot.DINNER, -1, 50)
+        val six = Edits.changeServings(Edits.changeServings(data, "e1", -1, 50), "e1", -1, 50)
         assertNull(servings(six))
-        assertEquals(50, six.at("2026-12-14", MealSlot.DINNER)?.updatedAt)
-        val one = data.copy(mealPlanEntries = data.mealPlanEntries.map { it.copy(servingsOverride = 1) })
-        assertSame(one, Edits.changeServings(one, "2026-12-14", MealSlot.DINNER, -1, 50))
-        // A recipe that doesn't say how many it serves isn't scaled.
-        val pancakes = Edits.setMeal(data, "2026-12-15", MealSlot.LUNCH, Edits.Meal(MealEntryType.RECIPE, recipeId = "pancakes"), 50)
-        assertSame(pancakes, Edits.changeServings(pancakes, "2026-12-15", MealSlot.LUNCH, 1, 60))
-        assertEquals(Views.Servings(null, null), Views.servings(pancakes, pancakes.at("2026-12-15", MealSlot.LUNCH)!!))
+        val one = (1..10).fold(data) { file, _ -> Edits.changeServings(file, "e1", -1, 50) }
+        assertEquals(1, servings(one))
+        assertSame(one, Edits.changeServings(one, "e1", -1, 50))
+        // Pancakes don't say how many they make, so they aren't scaled.
+        val pancakes = Edits.saveItem(data, "2026-12-15", MealSlot.LUNCH, null, Edits.Meal(MealEntryType.RECIPE, recipeId = "pancakes"), 50) { "p" }
+        assertSame(pancakes, Edits.changeServings(pancakes, "p", 1, 60))
+        assertEquals(Views.Servings(null, null), Views.servings(pancakes, Edits.entry(pancakes, "p")!!))
         assertEquals(Views.Servings(6, 8), Views.servings(data, data.mealPlanEntries.single()))
     }
 

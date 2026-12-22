@@ -3,6 +3,7 @@ package com.spockledorf.wellprovisioned.web
 import com.spockledorf.wellprovisioned.domain.backup.BackupFile
 import com.spockledorf.wellprovisioned.domain.backup.BackupPlanEntry
 import com.spockledorf.wellprovisioned.domain.model.MealEntryType
+import com.spockledorf.wellprovisioned.domain.model.MealPlanEntry
 import com.spockledorf.wellprovisioned.domain.model.MealSlot
 import com.spockledorf.wellprovisioned.domain.model.ShoppingItem
 import com.spockledorf.wellprovisioned.domain.recipes.FieldError
@@ -54,7 +55,7 @@ internal class WebApp(private val app: AppData, private val values: KeyValues) {
     private var appVersion: String? = null
     private var alreadyHaveOpen = false
     private var editing: SlotEdit? = null
-    private var cleared: BackupPlanEntry? = null
+    private var removed: BackupPlanEntry? = null
     private var planScroll = 0.0
     private var recipeQuery = ""
     private var favoritesOnly = false
@@ -207,7 +208,7 @@ internal class WebApp(private val app: AppData, private val values: KeyValues) {
                     tab = which
                     notice = null
                     editing = null
-                    cleared = null
+                    removed = null
                     openRecipe = null
                     render()
                     window.scrollTo(0.0, 0.0)
@@ -236,22 +237,22 @@ internal class WebApp(private val app: AppData, private val values: KeyValues) {
         content.add(el("div", "week-bar") {
             add(button("‹", "icon") {
                 setAttribute("aria-label", Strings.PREVIOUS_WEEK)
-                onClick { weekOffset--; cleared = null; render() }
+                onClick { weekOffset--; removed = null; render() }
             })
             add(el("h2", "week-range", "${shortDate(range.start)} – ${shortDate(range.end)}"))
             add(button("›", "icon") {
                 setAttribute("aria-label", Strings.NEXT_WEEK)
-                onClick { weekOffset++; cleared = null; render() }
+                onClick { weekOffset++; removed = null; render() }
             })
         })
-        if (weekOffset != 0L) content.add(button(Strings.THIS_WEEK, "text") { onClick { weekOffset = 0; cleared = null; render() } })
-        cleared?.let { entry ->
+        if (weekOffset != 0L) content.add(button(Strings.THIS_WEEK, "text") { onClick { weekOffset = 0; removed = null; render() } })
+        removed?.let { entry ->
             content.add(el("div", "undo-bar") {
                 setAttribute("role", "status")
-                add(el("span", text = Strings.cleared(entry.slot)))
+                add(el("span", text = Strings.removed(entry.slot)))
                 add(button(Strings.UNDO, "text") {
                     onClick {
-                        cleared = null
+                        removed = null
                         change({ Edits.restore(it, entry, Date.now().toLong()) })
                     }
                 })
@@ -265,26 +266,51 @@ internal class WebApp(private val app: AppData, private val values: KeyValues) {
                 add(el("h3", text = label + if (isToday) " · ${Strings.TODAY}" else ""))
                 if (isToday) classList.add("today")
                 add(el("ul", "slots") {
-                    day.cells.forEach { cell ->
-                        val text = cell.entry?.let { Views.entryText(data, it) }
-                        add(el("li") {
-                            add(button("", "cell") {
-                                id = cellId(day.date, cell.slot)
-                                setAttribute("aria-label", Strings.cellLabel(label, cell.slot, text))
-                                add(el("span", "slot", Strings.slot(cell.slot)))
-                                add(el("span", if (text == null) "entry none" else "entry", text ?: Strings.ADD_MEAL))
-                                onClick { openEditor(day.date, cell.slot) }
-                            })
-                        })
-                    }
+                    day.cells.forEach { cell -> add(mealRow(day.date, label, cell.slot, cell.entries)) }
                 })
             })
         }
         content.add(el("p", "note", Strings.PLAN_NOTE))
     }
 
+    /**
+     * One meal of the plan: each item on its own line, each opening its own editor (M12), and an
+     * Add button for another item; an empty meal is one "Add" line.
+     */
+    private fun mealRow(date: LocalDate, dayLabel: String, slot: MealSlot, entries: List<MealPlanEntry>): HTMLElement =
+        el("li", "meal") {
+            if (entries.isEmpty()) {
+                add(button("", "cell") {
+                    id = cellId(date, slot)
+                    setAttribute("aria-label", Strings.cellLabel(dayLabel, slot, null))
+                    add(el("span", "slot", Strings.slot(slot)))
+                    add(el("span", "entry none", Strings.ADD_MEAL))
+                    onClick { openEditor(date, slot, null) }
+                })
+                return@el
+            }
+            add(el("div", "items") {
+                entries.forEachIndexed { index, entry ->
+                    val text = Views.entryText(app.data, entry)
+                    add(button("", "cell") {
+                        id = if (index == 0) cellId(date, slot) else itemId(entry.id)
+                        setAttribute("aria-label", Strings.cellLabel(dayLabel, slot, text))
+                        // The meal's name once, beside its first item; the rest line up under it.
+                        add(el("span", "slot", if (index == 0) Strings.slot(slot) else "") { setAttribute("aria-hidden", "true") })
+                        add(el("span", "entry", text))
+                        onClick { openEditor(date, slot, entry.id) }
+                    })
+                }
+            })
+            add(button("+", "icon add-item") {
+                id = addId(date, slot)
+                setAttribute("aria-label", Strings.addToMeal(slot, dayLabel))
+                onClick { openEditor(date, slot, null) }
+            })
+        }
+
     /** What is being chosen in the slot editor; kept apart from the data so switching kind keeps the text. */
-    private class SlotEdit(val date: LocalDate, val slot: MealSlot, entry: BackupPlanEntry?) {
+    private class SlotEdit(val date: LocalDate, val slot: MealSlot, val entryId: String?, entry: BackupPlanEntry?) {
         var type: MealEntryType = entry?.type ?: MealEntryType.RECIPE
         var query = ""
         var note = if (entry?.type == MealEntryType.NOTE) entry.text.orEmpty() else ""
@@ -293,10 +319,12 @@ internal class WebApp(private val app: AppData, private val values: KeyValues) {
         var noteError = false
     }
 
-    private fun openEditor(date: LocalDate, slot: MealSlot) {
+    /** Opens the editor for one item of a meal, or for a new item when [entryId] is null. */
+    private fun openEditor(date: LocalDate, slot: MealSlot, entryId: String?) {
         planScroll = window.scrollY
-        cleared = null
-        editing = SlotEdit(date, slot, Edits.entryIn(app.data, date.toString(), slot))
+        removed = null
+        val entry = entryId?.let { Edits.entry(app.data, it) }
+        editing = SlotEdit(date, slot, entry?.id, entry)
         render()
         window.scrollTo(0.0, 0.0)
         (document.querySelector(".editor-bar button") as HTMLElement?)?.focus()
@@ -307,17 +335,22 @@ internal class WebApp(private val app: AppData, private val values: KeyValues) {
         editing = null
         render()
         window.scrollTo(0.0, planScroll)
-        (document.getElementById(cellId(edit.date, edit.slot)) as HTMLElement?)?.asDynamic()?.focus(js("({ preventScroll: true })"))
+        // Back where the editor was opened: the item edited (the first item's line is the meal's),
+        // or the meal's Add button after adding; the meal's first line if that is gone.
+        val opener = if (edit.entryId != null) itemId(edit.entryId) else addId(edit.date, edit.slot)
+        val target = document.getElementById(opener) ?: document.getElementById(cellId(edit.date, edit.slot))
+        (target as HTMLElement?)?.asDynamic()?.focus(js("({ preventScroll: true })"))
     }
 
-    /** Saves [meal] in the slot being edited and goes back to the plan. */
+    /** Saves the item being edited (or adds it to the meal) and goes back to the plan. */
     private fun saveMeal(edit: SlotEdit, meal: Edits.Meal) {
-        change({ Edits.setMeal(it, edit.date.toString(), edit.slot, meal, Date.now().toLong()) }) { closeEditor() }
+        change({ Edits.saveItem(it, edit.date.toString(), edit.slot, edit.entryId, meal, Date.now().toLong()) }) { closeEditor() }
     }
 
     private fun renderSlotEditor(edit: SlotEdit) {
         val data = app.data
-        val entry = Edits.entryIn(data, edit.date.toString(), edit.slot)
+        val entry = edit.entryId?.let { Edits.entry(data, it) }
+        val meal = Edits.meal(data, edit.date.toString(), edit.slot)
         content.add(el("div", "editor-bar") {
             add(button("‹", "icon") {
                 setAttribute("aria-label", Strings.BACK_TO_PLAN)
@@ -325,6 +358,24 @@ internal class WebApp(private val app: AppData, private val values: KeyValues) {
             })
             add(el("h2", text = "${Strings.slot(edit.slot)} · ${dayLabel(edit.date)}"))
         })
+        val position = meal.indexOfFirst { it.id == entry?.id }
+        if (entry != null && meal.size > 1 && position >= 0) {
+            content.add(el("div", "order") {
+                add(el("span", "help", Strings.position(position + 1, meal.size)) { setAttribute("aria-live", "polite") })
+                add(button("↑", "icon") {
+                    id = "move-up"
+                    setAttribute("aria-label", Strings.MOVE_UP)
+                    if (position == 0) setAttribute("disabled", "")
+                    onClick { moveItem(entry.id, -1, "move-up") }
+                })
+                add(button("↓", "icon") {
+                    id = "move-down"
+                    setAttribute("aria-label", Strings.MOVE_DOWN)
+                    if (position == meal.lastIndex) setAttribute("disabled", "")
+                    onClick { moveItem(entry.id, 1, "move-down") }
+                })
+            })
+        }
         content.add(el("fieldset", "kinds") {
             add(el("legend", "visually-hidden", Strings.MEAL_KIND))
             listOf(
@@ -367,15 +418,29 @@ internal class WebApp(private val app: AppData, private val values: KeyValues) {
             MealEntryType.LEFTOVERS -> renderLeftovers(edit)
         }
         if (entry != null) {
-            content.add(button(Strings.CLEAR, "danger") {
+            content.add(button(Strings.REMOVE, "danger") {
                 onClick {
-                    var removed: BackupPlanEntry? = null
-                    change({ data -> Edits.clearSlot(data, edit.date.toString(), edit.slot).also { removed = it.second }.first }) {
-                        cleared = removed
+                    var taken: BackupPlanEntry? = null
+                    change({ data -> Edits.removeItem(data, entry.id).also { taken = it.second }.first }) {
+                        removed = taken
                         closeEditor()
                     }
                 }
             })
+        }
+    }
+
+    /** Moves the item being edited within its meal, straight away, and keeps the button focused. */
+    private fun moveItem(id: String, by: Int, focusId: String) {
+        change({ Edits.moveItem(it, id, by, Date.now().toLong()) }) {
+            render()
+            val target = document.getElementById(focusId) as HTMLElement?
+            // At an end that button is disabled; the other one keeps the focus.
+            if (target?.hasAttribute("disabled") == true) {
+                (document.getElementById(if (focusId == "move-up") "move-down" else "move-up") as HTMLElement?)?.focus()
+            } else {
+                target?.focus()
+            }
         }
     }
 
@@ -452,7 +517,8 @@ internal class WebApp(private val app: AppData, private val values: KeyValues) {
     }
 
     private fun changeServings(edit: SlotEdit, delta: Int, focusId: String) {
-        change({ Edits.changeServings(it, edit.date.toString(), edit.slot, delta, Date.now().toLong()) }) {
+        val id = edit.entryId ?: return
+        change({ Edits.changeServings(it, id, delta, Date.now().toLong()) }) {
             render()
             (document.getElementById(focusId) as HTMLElement?)?.focus()
         }
@@ -511,6 +577,8 @@ internal class WebApp(private val app: AppData, private val values: KeyValues) {
     }
 
     private fun cellId(date: LocalDate, slot: MealSlot) = "cell-$date-${slot.name}"
+    private fun itemId(id: String) = "item-$id"
+    private fun addId(date: LocalDate, slot: MealSlot) = "add-$date-${slot.name}"
 
     private fun renderRecipes() {
         if (noData()) return

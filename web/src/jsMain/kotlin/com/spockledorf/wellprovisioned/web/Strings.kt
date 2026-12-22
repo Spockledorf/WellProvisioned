@@ -39,8 +39,12 @@ internal object Strings {
     const val LEFTOVERS_FROM = "Leftovers from"
     const val LEFTOVERS_UNSPECIFIED = "Not specified"
     const val SAVE = "Save"
-    const val CLEAR = "Clear"
-    fun cleared(slot: MealSlot) = "Cleared ${slot(slot)}"
+    const val REMOVE = "Remove"
+    fun removed(slot: MealSlot) = "Removed from ${slot(slot)}"
+    fun addToMeal(slot: MealSlot, day: String) = "Add to ${slot(slot)}, $day"
+    fun position(number: Int, of: Int) = "Item $number of $of in this meal"
+    const val MOVE_UP = "Move up"
+    const val MOVE_DOWN = "Move down"
     const val UNDO = "Undo"
     fun servings(count: Int) = "Servings: $count"
     fun servingsRecipe(count: Int) = "The recipe makes $count; the list scales to match"
@@ -140,7 +144,7 @@ internal object Strings {
 
     const val NO_DATA_TITLE = "Nothing here yet"
     const val NO_DATA_MESSAGE = "Join your gist on the Sync tab to bring in your recipes, plan and list from your Android phone."
-    const val PLAN_NOTE = "Tap a meal to change it; changes sync to your Android phone. " +
+    const val PLAN_NOTE = "Tap a meal to change it, or + to add another dish; changes sync to your Android phone. " +
         "The shopping list is made on Android: after planning, tap Make shopping list there."
 
     const val SYNC_TITLE = "Sync"

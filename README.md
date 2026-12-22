@@ -70,7 +70,7 @@ There is no native iPhone app; instead, a web app that syncs through the same gi
 1. Open the link in Safari (or Chrome), then Share → **Add to Home Screen**. Open it from the home screen from then on.
 2. Sync tab: paste a token, the gist ID from the Android phone, and the same passphrase, then Join.
 
-You can read, add and edit recipes there, plan meals (a recipe, a note, leftovers or eating out, with servings) and tick items off the shopping list as you shop. Changes sync to Android a few seconds after you stop, or when you leave the app. The shopping list is still made on Android, and the pantry is kept there, for now. The phone keeps the token in the browser's storage for the site, which can't protect it as well as Android's Keystore; it doesn't keep the passphrase, only a key made from it that the page can't read back. Deleting the site's data in Safari's settings removes both.
+You can read, add and edit recipes there, plan meals (recipes, notes, leftovers or eating out, several to a meal if you like, with servings) and tick items off the shopping list as you shop. Changes sync to Android a few seconds after you stop, or when you leave the app. The shopping list is still made on Android, and the pantry is kept there, for now. The phone keeps the token in the browser's storage for the site, which can't protect it as well as Android's Keystore; it doesn't keep the passphrase, only a key made from it that the page can't read back. Deleting the site's data in Safari's settings removes both.
 
 How the merge and the encryption work: [docs/SYNC_SPEC.md](docs/SYNC_SPEC.md).
 
