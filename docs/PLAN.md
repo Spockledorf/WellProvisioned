@@ -224,7 +224,26 @@ There is no Mac, so no native iOS app (it would need Xcode). Instead: an offline
 - [ ] Two-device check: iPhone and Android phone, by the user
 - **Done when:** on the user's iPhone the app installs from Safari to the home screen, opens in airplane mode, and a recipe, plan entry and list tick made there appear on the Android phone after sync, and the reverse.
 
-### M12+: Later
+### M12: Several items per meal, and links that open
+Asked by the user on 2026-12-21: a meal can hold three or more things (a main, a side, a dessert). **Decided (2026-12-21):** any mix of recipes, notes, leftovers and eating out, each with its own servings; no fixed limit. Then: a recipe's source link opens in the browser, and a planned recipe opens its recipe page.
+
+Today one item fills a meal, and three places rely on it: the database (a unique index on date and meal), the week view (`PlanCell` holds one entry), and sync (two devices filling the same meal keep only the newer, SYNC_SPEC example 20). All three change together, on both apps.
+
+- **Order within a meal:** each entry gets a `position`; a meal lists its items by position, then by when they were added.
+- **Old copies of the app:** the backup and sync format goes to schemaVersion 4. An app that only knows version 3 refuses a version 4 gist ("saved by a newer version"), so an old copy can never sync and silently drop the extra items. Version 3 files and gists still open, each entry first in its meal. **Install the new Android app before the web app goes live**, or Android will report "newer version" until it is updated.
+- **Copy last week** copies into meals that are empty this week, all of a meal's items, as now; it never adds to a meal that has something.
+- **The shopping list** counts every recipe in a meal, each with its own servings (the list already works entry by entry; tested again).
+- **Links open:** tapping a recipe's source link opens the page in the phone's browser. This is the browser opening a page the user tapped, not the app reading it, so the network rule (CLAUDE.md) is unchanged.
+
+- [ ] Domain and format (`shared/`, test first): `position` on plan entries; the week view holds a list per meal; copying keeps whole meals; backup schemaVersion 4 with `position` (version 3 still reads); the merge keeps every entry (example 20 rewritten: both meals kept, ordered); SYNC_SPEC and DATA_MODEL updated
+- [ ] Android data: Room version 4 (the unique index on date and meal goes, `position` added), migration 3 to 4 and its test; the repository adds, edits, moves and removes single items and clears a meal
+- [ ] Android screens: the plan shows each item of a meal on its own line; tapping a meal opens its items (edit, move up and down, remove with undo, Add); the slot editor edits one item; "Add to plan" from a recipe adds to the meal instead of replacing; "Cooked it" from the plan per recipe; Compose tests
+- [ ] iPhone: the same plan and meal editor
+- [ ] Links: the source link opens in the browser, and a planned recipe opens its recipe page, on both apps
+- [ ] Two-device check by the user
+- **Done when:** Tuesday's dinner with Chili, Cornbread and a "Salad" note shows on both phones after sync, in that order; the list counts both recipes; two phones adding to the same meal while apart keep both; an Android app from before M12 reports "newer version" instead of syncing a version 4 gist.
+
+### M13+: Later
 Pick from section 3 and add a milestone section here before starting.
 
 ## 6. Definition of done (every task)
