@@ -137,3 +137,20 @@ ol.steps { margin: 0; padding-left: 1.6em; }
 ol.steps li { padding: 4px 0 8px; }
 .notes, .source { white-space: pre-wrap; overflow-wrap: anywhere; }
 .source { user-select: all; color: var(--muted); }
+/* The recipe editor */
+button.small { min-height: 44px; padding: 0 14px; font-size: .95em; }
+.recipe-form { display: flex; flex-direction: column; gap: 12px; margin-top: 8px; }
+.recipe-form h3 { font-size: 1.15rem; margin: 1rem 0 0; }
+.recipe-form textarea, .recipe-form select, .recipe-form input {
+  width: 100%; font: inherit; font-size: max(1rem, 16px); padding: 10px 12px; min-height: 44px;
+  border-radius: 8px; border: 1px solid var(--muted); background: var(--card); color: var(--fg);
+}
+.recipe-form textarea { resize: vertical; line-height: 1.4; }
+.recipe-form [aria-invalid="true"] { border-color: var(--problem); border-width: 2px; }
+.recipe-form .problem { margin: 4px 0 0; font-size: .9em; }
+.numbers { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+fieldset.ingredient-row { display: flex; flex-direction: column; gap: 10px; background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 12px; }
+.amount-unit { display: grid; grid-template-columns: 2fr 3fr; gap: 10px; }
+.step-row { display: flex; flex-direction: column; gap: 6px; }
+.row-buttons { display: flex; gap: 8px; justify-content: flex-end; }
+button.add { align-self: flex-start; min-height: 44px; }

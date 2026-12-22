@@ -219,7 +219,8 @@ There is no Mac, so no native iOS app (it would need Xcode). Instead: an offline
 - [x] Web app: tick items off the list (as Android's checkbox: need and bought; "Already have" has none); synced a few seconds after the last tap, on leaving the app, and on coming back online
 - [x] Web app: plan meals, as Android's slot editor: recipe (search, favorites first, one tap), note, leftovers (from a recipe meal in the last two weeks), eating out; servings; clear with undo. The list is still made on Android
 - [x] Web app: Recipes tab, as Android's: by name, search (names and tags), Favorites filter; the recipe page (facts, tags, ingredients, steps, notes, source) and its heart. Amounts are in US units on the iPhone for now (the user's choice, 2026-12-18): the unit setting doesn't sync, and the web app has no Settings screen
-- [ ] Web app, editing: recipes (add, edit), pantry, cook mode, import from pasted text
+- [x] Web app: add and edit recipes, with the shared editor rules (`RecipeForm.validate`) and the save rules Android's database applies (ingredients by normalized name, tags regardless of case, rows replaced, "complete" worked out); errors after Save; "Discard changes?" on leaving
+- [ ] Web app, editing: pantry, cook mode, import from pasted text
 - [ ] Two-device check: iPhone and Android phone, by the user
 - **Done when:** on the user's iPhone the app installs from Safari to the home screen, opens in airplane mode, and a recipe, plan entry and list tick made there appear on the Android phone after sync, and the reverse.
 

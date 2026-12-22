@@ -4,9 +4,13 @@ import com.spockledorf.wellprovisioned.domain.backup.BackupFile
 import com.spockledorf.wellprovisioned.domain.backup.BackupPlanEntry
 import com.spockledorf.wellprovisioned.domain.backup.BackupShoppingItem
 import com.spockledorf.wellprovisioned.domain.model.Aisle
+import com.spockledorf.wellprovisioned.domain.model.Dimension
+import com.spockledorf.wellprovisioned.domain.model.Ingredient
 import com.spockledorf.wellprovisioned.domain.model.MealEntryType
 import com.spockledorf.wellprovisioned.domain.model.MealPlanEntry
 import com.spockledorf.wellprovisioned.domain.model.MealSlot
+import com.spockledorf.wellprovisioned.domain.model.Recipe
+import com.spockledorf.wellprovisioned.domain.model.RecipeIngredient
 import com.spockledorf.wellprovisioned.domain.model.RecipeSummary
 import com.spockledorf.wellprovisioned.domain.model.ShoppingItem
 import com.spockledorf.wellprovisioned.domain.model.UnitDef
@@ -113,9 +117,69 @@ internal object Views {
         }
     }
 
-    private fun catalog(data: BackupFile) = UnitCatalog(
-        data.units.map { UnitDef(it.id, it.singular, it.plural, it.abbr, it.dimension, it.toBase, it.system, it.isBuiltIn) },
-    )
+    private fun unitDefs(data: BackupFile) =
+        data.units.map { UnitDef(it.id, it.singular, it.plural, it.abbr, it.dimension, it.toBase, it.system, it.isBuiltIn) }
+
+    fun catalog(data: BackupFile): UnitCatalog = UnitCatalog(unitDefs(data))
+
+    /** The categories to pick from, in their order. */
+    fun categories(data: BackupFile): List<Pair<String, String>> = data.categories.sortedBy { it.sortOrder }.map { it.id to it.name }
+
+    /**
+     * Units for the editor's picker, as Android orders them: volume, then weight (US before
+     * metric, small to large), then counts A to Z, then sizes. Plain counts ("each") are left
+     * out: "No unit" means that.
+     */
+    fun pickerUnits(data: BackupFile): List<UnitDef> = unitDefs(data)
+        .filterNot { it.isPlainCount }
+        .sortedWith(
+            compareBy<UnitDef> { DIMENSION_ORDER.indexOf(it.dimension) }
+                .thenBy { if (it.isMetric) 1 else 0 }
+                .thenBy { it.toBase ?: 0.0 }
+                .thenBy { SIZE_ORDER.indexOf(it.id) }
+                .thenBy { it.singular.lowercase() },
+        )
+
+    private val DIMENSION_ORDER = listOf(Dimension.VOLUME, Dimension.WEIGHT, Dimension.COUNT, Dimension.SIZE)
+    private val SIZE_ORDER = listOf("small", "medium", "large")
+
+    /** Ingredient names already in the catalog, to suggest while typing. */
+    fun ingredientNames(data: BackupFile): List<String> = data.ingredients.map { it.name }.distinct().sortedWith(String.CASE_INSENSITIVE_ORDER)
+
+    /** A saved recipe as the shared editor rules take it (`toForm`). */
+    fun recipeForEditing(data: BackupFile, id: String): Recipe? {
+        val row = data.recipes.firstOrNull { it.id == id } ?: return null
+        val catalog = catalog(data)
+        val ingredients = data.ingredients.associateBy { it.id }
+        val tagNames = data.tags.associate { it.id to it.name }
+        return Recipe(
+            id = row.id,
+            name = row.name,
+            categoryId = row.categoryId,
+            prepMinutes = row.prepMinutes,
+            cookMinutes = row.cookMinutes,
+            servings = row.servings,
+            calories = row.calories,
+            directions = runCatching { json.decodeFromString(steps, row.directionsJson) }.getOrDefault(emptyList()),
+            notes = row.notes,
+            sourceUrl = row.sourceUrl,
+            isFavorite = row.isFavorite,
+            tags = data.recipeTags.filter { it.recipeId == id }.mapNotNull { tagNames[it.tagId] },
+            ingredients = data.recipeIngredients.filter { it.recipeId == id }.sortedBy { it.sortOrder }.mapNotNull { line ->
+                val ingredient = ingredients[line.ingredientId] ?: return@mapNotNull null
+                RecipeIngredient(
+                    id = line.id,
+                    ingredient = Ingredient(ingredient.id, ingredient.name, ingredient.normalizedName, ingredient.defaultAisleId, ingredient.excludeFromShopping, ingredient.isStaple),
+                    quantity = line.quantity,
+                    unit = line.unitId?.let(catalog::byId),
+                    prep = line.prep,
+                )
+            },
+            isComplete = row.isComplete,
+            createdAt = row.createdAt,
+            updatedAt = row.updatedAt,
+        )
+    }
 
     /** One recipe in the list. */
     data class RecipeRow(val id: String, val name: String, val categoryName: String?, val tags: List<String>, val isFavorite: Boolean, val isComplete: Boolean)

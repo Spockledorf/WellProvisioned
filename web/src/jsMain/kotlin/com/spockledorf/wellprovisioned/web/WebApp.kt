@@ -5,6 +5,20 @@ import com.spockledorf.wellprovisioned.domain.backup.BackupPlanEntry
 import com.spockledorf.wellprovisioned.domain.model.MealEntryType
 import com.spockledorf.wellprovisioned.domain.model.MealSlot
 import com.spockledorf.wellprovisioned.domain.model.ShoppingItem
+import com.spockledorf.wellprovisioned.domain.recipes.FieldError
+import com.spockledorf.wellprovisioned.domain.recipes.RecipeField
+import com.spockledorf.wellprovisioned.domain.recipes.RecipeForm
+import com.spockledorf.wellprovisioned.domain.recipes.RecipeFormResult
+import com.spockledorf.wellprovisioned.domain.recipes.addDirection
+import com.spockledorf.wellprovisioned.domain.recipes.addIngredient
+import com.spockledorf.wellprovisioned.domain.recipes.moveDirection
+import com.spockledorf.wellprovisioned.domain.recipes.moveIngredient
+import com.spockledorf.wellprovisioned.domain.recipes.removeDirection
+import com.spockledorf.wellprovisioned.domain.recipes.removeIngredient
+import com.spockledorf.wellprovisioned.domain.recipes.toForm
+import com.spockledorf.wellprovisioned.domain.recipes.updateDirection
+import com.spockledorf.wellprovisioned.domain.recipes.updateIngredient
+import com.spockledorf.wellprovisioned.domain.recipes.validate
 import com.spockledorf.wellprovisioned.domain.model.ShoppingStatus
 import com.spockledorf.wellprovisioned.domain.platform.LocalDate
 import com.spockledorf.wellprovisioned.domain.platform.dateOf
@@ -46,6 +60,7 @@ internal class WebApp(private val app: AppData, private val values: KeyValues) {
     private var favoritesOnly = false
     private var openRecipe: String? = null
     private var recipesScroll = 0.0
+    private var recipeEdit: RecipeEdit? = null
 
     // What is typed into the join form, kept across redraws.
     private var tokenInput = ""
@@ -121,7 +136,7 @@ internal class WebApp(private val app: AppData, private val values: KeyValues) {
             return false
         }
         if (published == running) return false
-        if (editing != null || tokenInput.isNotEmpty() || gistInput.isNotEmpty() || passphraseInput.isNotEmpty()) return false
+        if (editing != null || recipeEdit != null || tokenInput.isNotEmpty() || gistInput.isNotEmpty() || passphraseInput.isNotEmpty()) return false
         window.location.reload()
         return true
     }
@@ -188,6 +203,7 @@ internal class WebApp(private val app: AppData, private val values: KeyValues) {
             tabs.add(button(label) {
                 if (which == tab) setAttribute("aria-current", "page")
                 onClick {
+                    if (!leaveRecipeEditor()) return@onClick
                     tab = which
                     notice = null
                     editing = null
@@ -498,6 +514,10 @@ internal class WebApp(private val app: AppData, private val values: KeyValues) {
 
     private fun renderRecipes() {
         if (noData()) return
+        recipeEdit?.let {
+            renderRecipeEditor(it)
+            return
+        }
         openRecipe?.let {
             renderRecipePage(it)
             return
@@ -507,6 +527,7 @@ internal class WebApp(private val app: AppData, private val values: KeyValues) {
             content.add(el("section", "empty") {
                 add(el("h2", text = Strings.RECIPES_EMPTY_TITLE))
                 add(el("p", text = Strings.RECIPES_EMPTY_MESSAGE))
+                add(button(Strings.RECIPES_ADD, "primary") { onClick { startRecipeEditor(null) } })
             })
             return
         }
@@ -536,10 +557,11 @@ internal class WebApp(private val app: AppData, private val values: KeyValues) {
                     (document.querySelector(".filters button") as HTMLElement?)?.focus()
                 }
             })
+            add(el("span", "spacer"))
+            add(button(Strings.RECIPES_ADD, "primary small") { onClick { startRecipeEditor(null) } })
         })
         fillRecipeList(results)
         content.add(results)
-        content.add(el("p", "note", Strings.RECIPES_NOTE))
     }
 
     private fun fillRecipeList(results: HTMLElement) {
@@ -609,6 +631,10 @@ internal class WebApp(private val app: AppData, private val values: KeyValues) {
             })
             if (page != null) {
                 add(el("span", "spacer"))
+                add(button(Strings.RECIPE_EDIT, "small") {
+                    setAttribute("aria-label", Strings.RECIPE_EDIT_LABEL)
+                    onClick { startRecipeEditor(recipeId) }
+                })
                 add(button(if (page.isFavorite) "♥" else "♡", "icon heart-button") {
                     id = "favorite"
                     setAttribute("aria-label", Strings.FAVORITE)
@@ -659,6 +685,250 @@ internal class WebApp(private val app: AppData, private val values: KeyValues) {
                 add(el("h3", text = Strings.SOURCE))
                 add(el("p", "source", it))
             }
+        })
+    }
+
+    /** The recipe being edited: the form as typed (shared rules), what it started as, and errors once Save was tapped. */
+    private class RecipeEdit(var form: RecipeForm, val initial: RecipeForm) {
+        val isNew: Boolean get() = initial.id.isBlank()
+        var errors: Map<RecipeField, FieldError> = emptyMap()
+        val hasChanges: Boolean get() = form != initial
+    }
+
+    private fun startRecipeEditor(recipeId: String?) {
+        val form = recipeId?.let { Views.recipeForEditing(app.data, it) }?.toForm() ?: RecipeForm()
+        recipesScroll = if (openRecipe == null) window.scrollY else recipesScroll
+        recipeEdit = RecipeEdit(form, form)
+        render()
+        window.scrollTo(0.0, 0.0)
+        (document.getElementById("recipe-name") as HTMLElement?)?.focus()
+    }
+
+    /** Leaves the editor, asking first when there are unsaved changes, as Android does. False when the user stays. */
+    private fun leaveRecipeEditor(): Boolean {
+        val edit = recipeEdit ?: return true
+        if (edit.hasChanges && !window.confirm(Strings.EDITOR_DISCARD)) return false
+        recipeEdit = null
+        return true
+    }
+
+    private fun closeRecipeEditor() {
+        if (!leaveRecipeEditor()) return
+        render()
+        window.scrollTo(0.0, if (openRecipe == null) recipesScroll else 0.0)
+    }
+
+    private fun saveRecipe(edit: RecipeEdit) {
+        when (val result = edit.form.validate(Views.catalog(app.data))) {
+            is RecipeFormResult.Invalid -> {
+                edit.errors = result.errors
+                render()
+                (document.getElementById(fieldId(result.errors.keys.first())) as HTMLElement?)?.focus()
+            }
+            is RecipeFormResult.Valid -> {
+                var savedId: String? = null
+                change({ data -> Edits.saveRecipe(data, result.recipe, Date.now().toLong())?.also { savedId = it.second }?.first ?: data }) {
+                    recipeEdit = null
+                    openRecipe = savedId ?: openRecipe
+                    render()
+                    window.scrollTo(0.0, 0.0)
+                    (document.querySelector(".editor-bar button") as HTMLElement?)?.focus()
+                }
+            }
+        }
+    }
+
+    private fun fieldId(field: RecipeField): String = when (field) {
+        RecipeField.Name -> "recipe-name"
+        RecipeField.PrepMinutes -> "recipe-prep"
+        RecipeField.CookMinutes -> "recipe-cook"
+        RecipeField.Servings -> "recipe-servings"
+        RecipeField.Calories -> "recipe-calories"
+        is RecipeField.IngredientQuantity -> "ing-${field.rowKey}-amount"
+        is RecipeField.IngredientName -> "ing-${field.rowKey}-name"
+    }
+
+    private fun errorText(field: RecipeField, error: FieldError): String = when {
+        field is RecipeField.IngredientName -> Strings.EDITOR_ERROR_INGREDIENT_NAME
+        error == FieldError.REQUIRED -> Strings.EDITOR_ERROR_REQUIRED
+        error == FieldError.NOT_A_WHOLE_NUMBER -> Strings.EDITOR_ERROR_WHOLE_NUMBER
+        error == FieldError.OUT_OF_RANGE -> Strings.EDITOR_ERROR_OUT_OF_RANGE
+        else -> Strings.EDITOR_ERROR_AMOUNT
+    }
+
+    /**
+     * A labelled text field. Typing only updates the form (no redraw, so the keyboard stays);
+     * errors show after Save, as on Android.
+     */
+    private fun textField(
+        id: String,
+        label: String,
+        value: String,
+        field: RecipeField? = null,
+        hint: String? = null,
+        multiline: Boolean = false,
+        inputMode: String? = null,
+        type: String = "text",
+        labelHidden: Boolean = false,
+        onInput: (String) -> Unit,
+    ): HTMLElement = el("div", "field") {
+        add(el("label", if (labelHidden) "visually-hidden" else null, label) { setAttribute("for", id) })
+        val input = document.createElement(if (multiline) "textarea" else "input") as HTMLElement
+        input.id = id
+        if (!multiline) input.setAttribute("type", type)
+        input.asDynamic().value = value
+        if (hint != null) input.setAttribute("placeholder", hint)
+        if (inputMode != null) input.setAttribute("inputmode", inputMode)
+        input.setAttribute("autocomplete", "off")
+        if (multiline) input.setAttribute("rows", "3")
+        val error = field?.let { recipeEdit?.errors?.get(it) }
+        if (error != null) {
+            input.setAttribute("aria-invalid", "true")
+            input.setAttribute("aria-describedby", "$id-error")
+        }
+        input.addEventListener("input", { onInput(input.asDynamic().value as String) })
+        add(input)
+        if (error != null && field != null) add(el("p", "problem", errorText(field, error)) { this.id = "$id-error" })
+    }
+
+    private fun selectField(id: String, label: String, options: List<Pair<String?, String>>, selected: String?, labelHidden: Boolean = false, onChange: (String?) -> Unit) =
+        el("div", "field") {
+            add(el("label", if (labelHidden) "visually-hidden" else null, label) { setAttribute("for", id) })
+            val select = document.createElement("select") as HTMLElement
+            select.id = id
+            options.forEach { (value, text) ->
+                select.add(el("option", text = text) {
+                    setAttribute("value", value.orEmpty())
+                    if (value == selected) setAttribute("selected", "")
+                })
+            }
+            select.addEventListener("change", { onChange((select.asDynamic().value as String).ifEmpty { null }) })
+            add(select)
+        }
+
+    /** Up, down and remove for one ingredient or step. */
+    private fun rowButtons(rowName: String, index: Int, count: Int, onMove: (Int) -> Unit, onRemove: () -> Unit) = el("div", "row-buttons") {
+        add(button("↑", "icon") {
+            setAttribute("aria-label", Strings.moveUp(rowName))
+            if (index == 0) setAttribute("disabled", "")
+            onClick { onMove(-1) }
+        })
+        add(button("↓", "icon") {
+            setAttribute("aria-label", Strings.moveDown(rowName))
+            if (index == count - 1) setAttribute("disabled", "")
+            onClick { onMove(1) }
+        })
+        add(button("✕", "icon") {
+            setAttribute("aria-label", Strings.remove(rowName))
+            onClick { onRemove() }
+        })
+    }
+
+    /** Redraws after a row is added, moved or removed, and puts focus on [focusId]. */
+    private fun restructure(edit: RecipeEdit, change: (RecipeForm) -> RecipeForm, focusId: () -> String?) {
+        edit.form = change(edit.form)
+        val y = window.scrollY
+        render()
+        window.scrollTo(0.0, y)
+        focusId()?.let { (document.getElementById(it) as HTMLElement?)?.asDynamic()?.focus(js("({ preventScroll: true })")) }
+    }
+
+    private fun renderRecipeEditor(edit: RecipeEdit) {
+        val data = app.data
+        // Once Save has shown errors, each redraw shows them as they now stand, as on Android.
+        if (edit.errors.isNotEmpty()) edit.errors = (edit.form.validate(Views.catalog(data)) as? RecipeFormResult.Invalid)?.errors.orEmpty()
+        content.add(el("div", "editor-bar") {
+            add(button("‹", "icon") {
+                setAttribute("aria-label", Strings.EDITOR_CLOSE)
+                onClick { closeRecipeEditor() }
+            })
+            add(el("h2", text = if (edit.isNew) Strings.EDITOR_NEW_TITLE else Strings.EDITOR_EDIT_TITLE))
+            add(el("span", "spacer"))
+            add(button(Strings.SAVE, "primary small") { onClick { saveRecipe(edit) } })
+        })
+        if (edit.errors.isNotEmpty()) content.add(el("p", "problem", Strings.EDITOR_FIX_ERRORS) { setAttribute("role", "alert") })
+        content.add(el("form", "recipe-form") {
+            addEventListener("submit", { event -> event.preventDefault() })
+            val form = edit.form
+            add(textField("recipe-name", Strings.EDITOR_NAME, form.name, RecipeField.Name) { edit.form = edit.form.copy(name = it) })
+            add(selectField(
+                "recipe-category", Strings.EDITOR_CATEGORY,
+                listOf<Pair<String?, String>>(null to Strings.EDITOR_CATEGORY_NONE) + Views.categories(data),
+                form.categoryId,
+            ) { edit.form = edit.form.copy(categoryId = it) })
+            add(el("div", "numbers") {
+                add(textField("recipe-prep", Strings.EDITOR_PREP_MINUTES, form.prepMinutes, RecipeField.PrepMinutes, inputMode = "numeric") { edit.form = edit.form.copy(prepMinutes = it) })
+                add(textField("recipe-cook", Strings.EDITOR_COOK_MINUTES, form.cookMinutes, RecipeField.CookMinutes, inputMode = "numeric") { edit.form = edit.form.copy(cookMinutes = it) })
+                add(textField("recipe-servings", Strings.EDITOR_SERVINGS, form.servings, RecipeField.Servings, inputMode = "numeric") { edit.form = edit.form.copy(servings = it) })
+                add(textField("recipe-calories", Strings.EDITOR_CALORIES, form.calories, RecipeField.Calories, inputMode = "numeric") { edit.form = edit.form.copy(calories = it) })
+            })
+            add(textField("recipe-tags", Strings.EDITOR_TAGS, form.tags, hint = Strings.EDITOR_TAGS_HINT) { edit.form = edit.form.copy(tags = it) })
+
+            add(el("h3", text = Strings.EDITOR_INGREDIENTS))
+            val units = listOf<Pair<String?, String>>(null to Strings.EDITOR_UNIT_NONE) +
+                Views.pickerUnits(data).map { it.id to if (it.abbr.isBlank() || it.abbr == it.singular) it.singular else "${it.singular} (${it.abbr})" }
+            add(el("datalist") {
+                id = "ingredient-names"
+                Views.ingredientNames(data).forEach { name -> add(el("option") { setAttribute("value", name) }) }
+            })
+            form.ingredients.forEachIndexed { index, row ->
+                val rowName = Strings.ingredientRow(index + 1)
+                add(el("fieldset", "ingredient-row") {
+                    add(el("legend", "visually-hidden", rowName))
+                    add(el("div", "amount-unit") {
+                        add(textField("ing-${row.key}-amount", Strings.EDITOR_AMOUNT, row.quantity, RecipeField.IngredientQuantity(row.key), hint = Strings.EDITOR_AMOUNT_HINT) { v ->
+                            edit.form = edit.form.updateIngredient(row.key) { it.copy(quantity = v) }
+                        })
+                        add(selectField("ing-${row.key}-unit", Strings.EDITOR_UNIT, units, row.unitId) { v ->
+                            edit.form = edit.form.updateIngredient(row.key) { it.copy(unitId = v) }
+                        })
+                    })
+                    add(textField("ing-${row.key}-name", Strings.EDITOR_INGREDIENT, row.name, RecipeField.IngredientName(row.key)) { v ->
+                        edit.form = edit.form.updateIngredient(row.key) { it.copy(name = v) }
+                    }.also { it.querySelector("input")?.setAttribute("list", "ingredient-names") })
+                    add(textField("ing-${row.key}-prep", Strings.EDITOR_PREP_NOTE, row.prep, hint = Strings.EDITOR_PREP_NOTE_HINT) { v ->
+                        edit.form = edit.form.updateIngredient(row.key) { it.copy(prep = v) }
+                    })
+                    add(rowButtons(rowName, index, form.ingredients.size,
+                        onMove = { by -> restructure(edit, { it.moveIngredient(row.key, by) }) { "ing-${row.key}-amount" } },
+                        onRemove = {
+                            restructure(edit, { it.removeIngredient(row.key) }) {
+                                edit.form.ingredients.getOrNull(index.coerceAtMost(edit.form.ingredients.lastIndex))?.let { "ing-${it.key}-amount" }
+                            }
+                        },
+                    ))
+                })
+            }
+            add(button(Strings.EDITOR_ADD_INGREDIENT, "text add") {
+                onClick { restructure(edit, { it.addIngredient() }) { "ing-${edit.form.ingredients.last().key}-amount" } }
+            })
+
+            add(el("h3", text = Strings.EDITOR_DIRECTIONS))
+            form.directions.forEachIndexed { index, step ->
+                val rowName = Strings.stepRow(index + 1)
+                add(el("div", "step-row") {
+                    add(textField("step-${step.key}", Strings.editorStep(index + 1), step.text, multiline = true) { v ->
+                        edit.form = edit.form.updateDirection(step.key, v)
+                    })
+                    add(rowButtons(rowName, index, form.directions.size,
+                        onMove = { by -> restructure(edit, { it.moveDirection(step.key, by) }) { "step-${step.key}" } },
+                        onRemove = {
+                            restructure(edit, { it.removeDirection(step.key) }) {
+                                edit.form.directions.getOrNull(index.coerceAtMost(edit.form.directions.lastIndex))?.let { "step-${it.key}" }
+                            }
+                        },
+                    ))
+                })
+            }
+            add(button(Strings.EDITOR_ADD_STEP, "text add") {
+                onClick { restructure(edit, { it.addDirection() }) { "step-${edit.form.directions.last().key}" } }
+            })
+
+            add(el("h3", text = Strings.EDITOR_NOTES))
+            add(textField("recipe-notes", Strings.EDITOR_NOTES, form.notes, multiline = true, labelHidden = true) { edit.form = edit.form.copy(notes = it) })
+            add(textField("recipe-source", Strings.EDITOR_SOURCE, form.sourceUrl, type = "url", inputMode = "url") { edit.form = edit.form.copy(sourceUrl = it) })
+            add(el("p", "help", Strings.EDITOR_COMPLETE_HINT))
+            add(button(Strings.SAVE, "primary") { onClick { saveRecipe(edit) } })
         })
     }
 

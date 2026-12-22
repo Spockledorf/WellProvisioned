@@ -1,11 +1,22 @@
 package com.spockledorf.wellprovisioned.web
 
 import com.spockledorf.wellprovisioned.domain.backup.BackupFile
+import com.spockledorf.wellprovisioned.domain.backup.BackupIngredient
 import com.spockledorf.wellprovisioned.domain.backup.BackupPlanEntry
+import com.spockledorf.wellprovisioned.domain.backup.BackupRecipe
+import com.spockledorf.wellprovisioned.domain.backup.BackupRecipeIngredient
+import com.spockledorf.wellprovisioned.domain.backup.BackupRecipeTag
+import com.spockledorf.wellprovisioned.domain.backup.BackupTag
 import com.spockledorf.wellprovisioned.domain.model.MealEntryType
 import com.spockledorf.wellprovisioned.domain.model.MealSlot
+import com.spockledorf.wellprovisioned.domain.model.Recipe
+import com.spockledorf.wellprovisioned.domain.model.isCompleteRecipe
 import com.spockledorf.wellprovisioned.domain.model.ShoppingStatus
 import com.spockledorf.wellprovisioned.domain.model.newId
+import com.spockledorf.wellprovisioned.domain.shopping.IngredientNames
+import kotlinx.serialization.builtins.ListSerializer
+import kotlinx.serialization.builtins.serializer
+import kotlinx.serialization.json.Json
 
 /**
  * Changes made on this phone, as the Android app makes them: the same rows change, and `updatedAt`
@@ -28,6 +39,76 @@ internal object Edits {
             shoppingItems = data.shoppingItems.map { if (it.id == itemId) it.copy(status = next, updatedAt = now) else it },
         )
     }
+
+    /**
+     * Saves a recipe from the editor (already checked by the shared `validate`), by the rules
+     * Android's database applies: its ingredient rows and tags are replaced as a whole; each
+     * ingredient is the catalog entry with the same normalized name, or a new one; tags match
+     * regardless of case, or are added; unknown units and categories are dropped; "complete"
+     * is worked out again. Returns the data and the recipe's id, or null for a blank name.
+     */
+    fun saveRecipe(data: BackupFile, recipe: Recipe, now: Long, makeId: () -> String = ::newId): Pair<BackupFile, String>? {
+        val name = recipe.name.trim()
+        if (name.isEmpty()) return null
+        val id = recipe.id.ifBlank { makeId() }
+        val existing = data.recipes.firstOrNull { it.id == id }
+        val knownUnits = data.units.mapTo(HashSet()) { it.id }
+        val knownCategories = data.categories.mapTo(HashSet()) { it.id }
+
+        val ingredients = data.ingredients.toMutableList()
+        fun catalogIdFor(displayName: String): String? {
+            val key = IngredientNames.normalize(displayName.trim())
+            if (key.isEmpty()) return null
+            ingredients.firstOrNull { it.normalizedName == key }?.let { return it.id }
+            return BackupIngredient(makeId(), displayName.trim(), key).also { ingredients += it }.id
+        }
+        val rows = recipe.ingredients.mapIndexedNotNull { index, row ->
+            val ingredientId = catalogIdFor(row.ingredient.name) ?: return@mapIndexedNotNull null
+            BackupRecipeIngredient(
+                id = makeId(),
+                recipeId = id,
+                sortOrder = index,
+                quantity = row.quantity?.takeIf { it.isFinite() && it > 0.0 },
+                unitId = row.unit?.id?.takeIf { it in knownUnits },
+                ingredientId = ingredientId,
+                prep = row.prep?.trim()?.ifEmpty { null },
+            )
+        }
+
+        val tags = data.tags.toMutableList()
+        val tagRefs = recipe.tags.map(String::trim).filter(String::isNotEmpty).distinctBy { it.lowercase() }.map { tagName ->
+            val tag = tags.firstOrNull { it.name.equals(tagName, ignoreCase = true) } ?: BackupTag(makeId(), tagName).also { tags += it }
+            BackupRecipeTag(id, tag.id)
+        }
+
+        val saved = BackupRecipe(
+            id = id,
+            name = name,
+            categoryId = recipe.categoryId?.takeIf { it in knownCategories },
+            prepMinutes = recipe.prepMinutes?.takeIf { it >= 0 },
+            cookMinutes = recipe.cookMinutes?.takeIf { it >= 0 },
+            servings = recipe.servings?.takeIf { it > 0 },
+            calories = recipe.calories?.takeIf { it >= 0 },
+            directionsJson = json.encodeToString(steps, recipe.directions.map(String::trim).filter(String::isNotEmpty)),
+            notes = recipe.notes,
+            sourceUrl = recipe.sourceUrl?.trim()?.ifEmpty { null },
+            isFavorite = recipe.isFavorite,
+            isComplete = recipe.copy(name = name).isCompleteRecipe(),
+            createdAt = existing?.createdAt ?: recipe.createdAt.takeIf { it > 0 } ?: now,
+            updatedAt = now,
+        )
+        val recipes = if (existing == null) data.recipes + saved else data.recipes.map { if (it.id == id) saved else it }
+        return data.copy(
+            recipes = recipes,
+            ingredients = ingredients,
+            tags = tags,
+            recipeIngredients = data.recipeIngredients.filterNot { it.recipeId == id } + rows,
+            recipeTags = data.recipeTags.filterNot { it.recipeId == id } + tagRefs,
+        ) to id
+    }
+
+    private val json = Json
+    private val steps = ListSerializer(String.serializer())
 
     /** Adds a recipe to the favorites or takes it off, as Android's heart does. */
     fun setFavorite(data: BackupFile, recipeId: String, favorite: Boolean, now: Long): BackupFile {

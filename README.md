@@ -70,7 +70,7 @@ There is no native iPhone app; instead, a web app that syncs through the same gi
 1. Open the link in Safari (or Chrome), then Share → **Add to Home Screen**. Open it from the home screen from then on.
 2. Sync tab: paste a token, the gist ID from the Android phone, and the same passphrase, then Join.
 
-You can read your recipes there (search, favorites), plan meals (a recipe, a note, leftovers or eating out, with servings) and tick items off the shopping list as you shop. Changes sync to Android a few seconds after you stop, or when you leave the app. The shopping list is still made on Android, and recipes are added and changed there, and the pantry kept, for now. The phone keeps the token in the browser's storage for the site, which can't protect it as well as Android's Keystore; it doesn't keep the passphrase, only a key made from it that the page can't read back. Deleting the site's data in Safari's settings removes both.
+You can read, add and edit recipes there, plan meals (a recipe, a note, leftovers or eating out, with servings) and tick items off the shopping list as you shop. Changes sync to Android a few seconds after you stop, or when you leave the app. The shopping list is still made on Android, and the pantry is kept there, for now. The phone keeps the token in the browser's storage for the site, which can't protect it as well as Android's Keystore; it doesn't keep the passphrase, only a key made from it that the page can't read back. Deleting the site's data in Safari's settings removes both.
 
 How the merge and the encryption work: [docs/SYNC_SPEC.md](docs/SYNC_SPEC.md).
 
@@ -103,7 +103,7 @@ The rules the code follows are in [CLAUDE.md](CLAUDE.md). For example, `domain/`
 | `CLAUDE.md`, `STARTER_PROMPT.md` | This app was built with Claude Code. These are its standing instructions and the prompt the project started from |
 
 ## Status
-Done: recipes, the week plan, the shopping list, pantry, cart and prices, servings, cook mode, import, units, backup, and sync between Android devices (milestones M0 to M10 in [docs/PLAN.md](docs/PLAN.md)). In progress: M11, an offline web app for iPhone that syncs through the same gist; it shows recipes, plans meals and ticks items off the list.
+Done: recipes, the week plan, the shopping list, pantry, cart and prices, servings, cook mode, import, units, backup, and sync between Android devices (milestones M0 to M10 in [docs/PLAN.md](docs/PLAN.md)). In progress: M11, an offline web app for iPhone that syncs through the same gist; it adds and edits recipes, plans meals and ticks items off the list.
 
 ## License
 Apache License 2.0: see [LICENSE](LICENSE). You may use, change and share this app, including in your own projects, as long as you keep the copyright and license notices, keep the [NOTICE](NOTICE) file with any copy you pass on, and mark the files you changed.
