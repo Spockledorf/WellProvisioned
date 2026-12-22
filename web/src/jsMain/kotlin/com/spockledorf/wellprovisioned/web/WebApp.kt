@@ -20,6 +20,7 @@ import com.spockledorf.wellprovisioned.domain.recipes.toForm
 import com.spockledorf.wellprovisioned.domain.recipes.updateDirection
 import com.spockledorf.wellprovisioned.domain.recipes.updateIngredient
 import com.spockledorf.wellprovisioned.domain.recipes.validate
+import com.spockledorf.wellprovisioned.domain.recipes.webLink
 import com.spockledorf.wellprovisioned.domain.model.ShoppingStatus
 import com.spockledorf.wellprovisioned.domain.platform.LocalDate
 import com.spockledorf.wellprovisioned.domain.platform.dateOf
@@ -60,6 +61,9 @@ internal class WebApp(private val app: AppData, private val values: KeyValues) {
     private var recipeQuery = ""
     private var favoritesOnly = false
     private var openRecipe: String? = null
+
+    /** Set while the open recipe was opened from the plan (M12): the line to go back to. */
+    private var planLine: String? = null
     private var recipesScroll = 0.0
     private var recipeEdit: RecipeEdit? = null
 
@@ -210,6 +214,7 @@ internal class WebApp(private val app: AppData, private val values: KeyValues) {
                     editing = null
                     removed = null
                     openRecipe = null
+                    planLine = null
                     render()
                     window.scrollTo(0.0, 0.0)
                 }
@@ -274,8 +279,9 @@ internal class WebApp(private val app: AppData, private val values: KeyValues) {
     }
 
     /**
-     * One meal of the plan: each item on its own line, each opening its own editor (M12), and an
-     * Add button for another item; an empty meal is one "Add" line.
+     * One meal of the plan: each item on its own line (M12), and an Add button for another item;
+     * an empty meal is one "Add" line. A recipe's line opens the recipe, with an Edit button
+     * beside it; any other item's line opens its editor.
      */
     private fun mealRow(date: LocalDate, dayLabel: String, slot: MealSlot, entries: List<MealPlanEntry>): HTMLElement =
         el("li", "meal") {
@@ -292,14 +298,27 @@ internal class WebApp(private val app: AppData, private val values: KeyValues) {
             add(el("div", "items") {
                 entries.forEachIndexed { index, entry ->
                     val text = Views.entryText(app.data, entry)
-                    add(button("", "cell") {
+                    val recipeId = Views.recipeToOpen(app.data, entry)
+                    val line = button("", "cell") {
                         id = if (index == 0) cellId(date, slot) else itemId(entry.id)
-                        setAttribute("aria-label", Strings.cellLabel(dayLabel, slot, text))
+                        setAttribute("aria-label", if (recipeId != null) Strings.recipeLabel(dayLabel, slot, text) else Strings.cellLabel(dayLabel, slot, text))
                         // The meal's name once, beside its first item; the rest line up under it.
                         add(el("span", "slot", if (index == 0) Strings.slot(slot) else "") { setAttribute("aria-hidden", "true") })
                         add(el("span", "entry", text))
-                        onClick { openEditor(date, slot, entry.id) }
-                    })
+                        onClick { if (recipeId != null) openRecipeFromPlan(recipeId, id) else openEditor(date, slot, entry.id) }
+                    }
+                    if (recipeId == null) {
+                        add(line)
+                    } else {
+                        add(el("div", "recipe-line") {
+                            add(line)
+                            add(button(Strings.EDIT_ITEM, "icon edit-item") {
+                                id = editId(entry.id)
+                                setAttribute("aria-label", Strings.editItem(text, slot, dayLabel))
+                                onClick { openEditor(date, slot, entry.id) }
+                            })
+                        })
+                    }
                 }
             })
             add(button("+", "icon add-item") {
@@ -335,10 +354,11 @@ internal class WebApp(private val app: AppData, private val values: KeyValues) {
         editing = null
         render()
         window.scrollTo(0.0, planScroll)
-        // Back where the editor was opened: the item edited (the first item's line is the meal's),
-        // or the meal's Add button after adding; the meal's first line if that is gone.
-        val opener = if (edit.entryId != null) itemId(edit.entryId) else addId(edit.date, edit.slot)
-        val target = document.getElementById(opener) ?: document.getElementById(cellId(edit.date, edit.slot))
+        // Back where the editor was opened: a recipe's Edit button, else the item's line (the first
+        // item's line is the meal's), or the meal's Add button after adding; the meal's first line
+        // if that is gone.
+        val openers = if (edit.entryId != null) listOf(editId(edit.entryId), itemId(edit.entryId)) else listOf(addId(edit.date, edit.slot))
+        val target = (openers + cellId(edit.date, edit.slot)).firstNotNullOfOrNull { document.getElementById(it) }
         (target as HTMLElement?)?.asDynamic()?.focus(js("({ preventScroll: true })"))
     }
 
@@ -578,6 +598,7 @@ internal class WebApp(private val app: AppData, private val values: KeyValues) {
 
     private fun cellId(date: LocalDate, slot: MealSlot) = "cell-$date-${slot.name}"
     private fun itemId(id: String) = "item-$id"
+    private fun editId(id: String) = "edit-$id"
     private fun addId(date: LocalDate, slot: MealSlot) = "add-$date-${slot.name}"
 
     private fun renderRecipes() {
@@ -682,9 +703,29 @@ internal class WebApp(private val app: AppData, private val values: KeyValues) {
         (document.querySelector(".editor-bar button") as HTMLElement?)?.focus()
     }
 
+    /** Opens a planned recipe's page; Back returns to [line] on the plan (M12). */
+    private fun openRecipeFromPlan(recipeId: String, line: String) {
+        planScroll = window.scrollY
+        removed = null
+        tab = Tab.RECIPES
+        openRecipe = recipeId
+        planLine = line
+        render()
+        window.scrollTo(0.0, 0.0)
+        (document.querySelector(".editor-bar button") as HTMLElement?)?.focus()
+    }
+
     private fun closeRecipePage() {
         val id = openRecipe ?: return
         openRecipe = null
+        planLine?.let { line ->
+            planLine = null
+            tab = Tab.PLAN
+            render()
+            window.scrollTo(0.0, planScroll)
+            (document.getElementById(line) as HTMLElement?)?.asDynamic()?.focus(js("({ preventScroll: true })"))
+            return
+        }
         render()
         window.scrollTo(0.0, recipesScroll)
         (document.getElementById("recipe-$id") as HTMLElement?)?.asDynamic()?.focus(js("({ preventScroll: true })"))
@@ -694,7 +735,7 @@ internal class WebApp(private val app: AppData, private val values: KeyValues) {
         val page = Views.recipePage(app.data, recipeId)
         content.add(el("div", "editor-bar") {
             add(button("‹", "icon") {
-                setAttribute("aria-label", Strings.BACK_TO_RECIPES)
+                setAttribute("aria-label", if (planLine != null) Strings.BACK_TO_PLAN else Strings.BACK_TO_RECIPES)
                 onClick { closeRecipePage() }
             })
             if (page != null) {
@@ -749,9 +790,19 @@ internal class WebApp(private val app: AppData, private val values: KeyValues) {
                 add(el("h3", text = Strings.NOTES))
                 add(el("p", "notes", page.notes))
             }
-            page.sourceUrl?.let {
+            page.sourceUrl?.let { source ->
                 add(el("h3", text = Strings.SOURCE))
-                add(el("p", "source", it))
+                val link = webLink(source)
+                if (link == null) {
+                    add(el("p", "source", source))
+                } else {
+                    // The browser opens the page, without telling it where the tap came from.
+                    add(el("a", "source-link", source) {
+                        setAttribute("href", link)
+                        setAttribute("target", "_blank")
+                        setAttribute("rel", "noopener noreferrer")
+                    })
+                }
             }
         })
     }

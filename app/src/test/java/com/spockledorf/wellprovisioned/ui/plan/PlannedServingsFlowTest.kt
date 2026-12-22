@@ -85,8 +85,9 @@ class PlannedServingsFlowTest {
 
     @Test
     fun cookingForEightDoublesTheList() {
-        waitFor(hasTestTag(PlanTags.cell(today, MealSlot.BREAKFAST)))
-        compose.onNodeWithTag(PlanTags.cell(today, MealSlot.BREAKFAST)).performScrollTo().performClick()
+        val edit = PlanTags.edit(breakfast().id)
+        waitFor(hasTestTag(edit))
+        compose.onNodeWithTag(edit).performScrollTo().performClick()
         waitFor(hasText(text(R.string.slot_servings, 4)))
         repeat(4) { compose.onNodeWithContentDescription(text(R.string.cook_more)).performClick() }
         waitFor(hasText(text(R.string.slot_servings, 8)))

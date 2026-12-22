@@ -52,10 +52,15 @@ button.cell {
   display: flex; gap: 12px; width: 100%; min-height: 48px; padding: 8px 0; border: 0; border-radius: 0;
   background: none; color: var(--fg); text-align: left; align-items: baseline;
 }
+button.cell .slot { min-width: 5em; }
 button.cell .entry.none { color: var(--accent); }
 /* A meal with something: its items one under another, an Add button beside them (M12). */
 li.meal { display: flex; align-items: flex-start; }
 li.meal .items { flex: 1; min-width: 0; }
+.recipe-line { display: flex; align-items: center; }
+.recipe-line button.cell { flex: 1; min-width: 0; }
+.recipe-line button.edit-item { flex: none; color: var(--accent); border: 0; font-size: 0.95rem; }
+li.meal .entry { min-width: 0; overflow-wrap: anywhere; }
 li.meal button.add-item { flex: none; color: var(--accent); font-size: 1.4rem; }
 .order { display: flex; align-items: center; gap: 4px; margin-top: 12px; }
 .order .help { flex: 1; margin: 0; }
@@ -142,6 +147,7 @@ ul.ingredients .amount { font-weight: 600; min-width: 5.5em; flex: none; }
 ol.steps { margin: 0; padding-left: 1.6em; }
 ol.steps li { padding: 4px 0 8px; }
 .notes, .source { white-space: pre-wrap; overflow-wrap: anywhere; }
+a.source-link { display: flex; align-items: center; min-height: 48px; color: var(--accent); overflow-wrap: anywhere; }
 .source { user-select: all; color: var(--muted); }
 /* The recipe editor */
 button.small { min-height: 44px; padding: 0 14px; font-size: .95em; }

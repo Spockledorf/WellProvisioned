@@ -69,7 +69,7 @@ Bottom navigation with three destinations. Settings is reached from the top-bar 
 
 1. **Plan** (home)
    - Week strip with the date range (rolling 7 days by default; week start is configurable)
-   - Each day shows Breakfast, Lunch and Dinner rows (any slot can stay empty; Breakfast can be hidden); tap to assign: pick recipe, type a note, mark leftovers (optionally from a specific day), mark eating out, or remove. Since M12 a meal holds several items, each on its own line with its own editor, and Add puts another in the meal
+   - Each day shows Breakfast, Lunch and Dinner rows (any slot can stay empty; Breakfast can be hidden); tap to assign (since M12, tapping a planned recipe opens it, and Edit beside it changes it): pick recipe, type a note, mark leftovers (optionally from a specific day), mark eating out, or remove. Since M12 a meal holds several items, each on its own line with its own editor, and Add puts another in the meal
    - "Generate shopping list" action for the visible week
 2. **Recipes**
    - Searchable list with category and tag filter chips; incomplete recipes flagged
@@ -239,7 +239,7 @@ Today one item fills a meal, and three places rely on it: the database (a unique
 - [x] Android data: Room version 4 (the unique index on date and meal goes, `position` added), migration 3 to 4 and its test; the repository adds, edits, moves and removes single items, clears a meal and undoes both; copying adds whole meals; the list counts every recipe in a meal (tested). Until the screens change, they edit a meal's first item and leave any others alone
 - [x] Android screens: the plan shows each item of a meal on its own line, each opening its own editor, and a meal with something has an Add button for another item (no separate meal page: one tap fewer for the usual one-dish meal). The editor edits or adds one item; "Item 2 of 3 in this meal" with Move up and Move down; Remove with undo on the plan. "Add to plan" from a recipe adds after what the meal holds and says what that is; undo takes off only the added recipe. "Cooked it" and cook mode work per recipe, from its editor. Compose tests
 - [x] iPhone: the same plan and editor: each item on its own line with + for another, the editor for one item ("Item 2 of 3", move up and down), Remove with undo; checked in a phone-sized browser
-- [ ] Links: the source link opens in the browser, and a planned recipe opens its recipe page, on both apps
+- [x] Links, on both apps: a recipe's source opens in the browser when it is a web address (http, https or a bare `www.`; a shared, tested rule, so any other text, such as a cookbook's name or a `javascript:` address, stays plain text). On the plan, tapping a recipe opens its page and Back returns to the plan; an Edit button beside each recipe opens its editor. Notes, leftovers and eating out still open the editor when tapped. On Android the page belongs to the Plan tab, and cook mode from it uses the planned servings
 - [ ] Two-device check by the user
 - **Done when:** Tuesday's dinner with Chili, Cornbread and a "Salad" note shows on both phones after sync, in that order; the list counts both recipes; two phones adding to the same meal while apart keep both; an Android app from before M12 reports "newer version" instead of syncing a version 4 gist.
 

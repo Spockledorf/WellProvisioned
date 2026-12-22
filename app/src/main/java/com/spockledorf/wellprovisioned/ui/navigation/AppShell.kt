@@ -110,7 +110,7 @@ public fun WellProvisionedAppShell(modifier: Modifier = Modifier, sharedText: St
 }
 
 /** Switches tabs the way the bottom bar does: one copy of each tab, each keeping its state. */
-private fun NavController.navigateToTab(route: Any) {
+internal fun NavController.navigateToTab(route: Any) {
     navigate(route) {
         popUpTo(graph.findStartDestination().id) { saveState = true }
         launchSingleTop = true

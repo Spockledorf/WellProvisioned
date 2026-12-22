@@ -117,6 +117,10 @@ internal object Views {
         }
     }
 
+    /** The recipe a line of the plan opens, or null when it isn't a recipe or the recipe is gone (M12). */
+    fun recipeToOpen(data: BackupFile, entry: MealPlanEntry): String? =
+        entry.recipeId?.takeIf { id -> entry.type == MealEntryType.RECIPE && data.recipes.any { it.id == id } }
+
     private fun unitDefs(data: BackupFile) =
         data.units.map { UnitDef(it.id, it.singular, it.plural, it.abbr, it.dimension, it.toBase, it.system, it.isBuiltIn) }
 

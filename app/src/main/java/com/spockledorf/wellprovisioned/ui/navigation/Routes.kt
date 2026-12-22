@@ -11,10 +11,20 @@ public data object PlanGraph
 @Serializable
 public data object PlanRoute
 
-/** Edits one slot: [epochDay] is the date as LocalDate.toEpochDay(), [slot] a MealSlot name. */
+/**
+ * Edits one item of a meal ([entryId]), or adds a new one to the meal when it is null (M12).
+ * [epochDay] is the date as LocalDate.toEpochDay(), [slot] a MealSlot name.
+ */
 @Serializable
-/** Edits one item of a meal ([entryId]), or adds a new one to the meal when it is null (M12). */
 public data class SlotEditorRoute(val epochDay: Long, val slot: String, val entryId: String? = null)
+
+/**
+ * A recipe's page opened from the plan (M12). It belongs to the Plan tab, so Back returns to the
+ * plan and the Recipes tab keeps its own list. [servings] is what is planned, for cook mode; 0
+ * means the recipe's own. The page reads [recipeId] as [RecipeDetailRoute]'s.
+ */
+@Serializable
+public data class PlanRecipeRoute(val recipeId: String, val servings: Int = 0)
 
 /** The Recipes tab: list, detail and editor. */
 @Serializable

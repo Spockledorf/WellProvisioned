@@ -99,8 +99,9 @@ class CookModeFlowTest {
 
     @Test
     fun cookModeFromThePlanScalesAndEndsInCookedIt() {
-        waitFor(hasTestTag(PlanTags.cell(today, MealSlot.BREAKFAST)))
-        compose.onNodeWithTag(PlanTags.cell(today, MealSlot.BREAKFAST)).performScrollTo().performClick()
+        val edit = PlanTags.edit(runBlocking { plan.entries(today, today).first { it.slot == MealSlot.BREAKFAST } }.id)
+        waitFor(hasTestTag(edit))
+        compose.onNodeWithTag(edit).performScrollTo().performClick()
         waitFor(hasText(text(R.string.cook_mode_start)) and hasClickAction())
         compose.onNode(hasText(text(R.string.cook_mode_start)) and hasClickAction()).performClick()
 

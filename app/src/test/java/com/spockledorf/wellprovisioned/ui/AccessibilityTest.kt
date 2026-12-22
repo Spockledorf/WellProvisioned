@@ -37,6 +37,7 @@ import com.spockledorf.wellprovisioned.domain.model.PantryItem
 import com.spockledorf.wellprovisioned.domain.model.Price
 import com.spockledorf.wellprovisioned.domain.model.ShoppingStatus
 import com.spockledorf.wellprovisioned.domain.plan.WeekStart
+import com.spockledorf.wellprovisioned.domain.repository.MealPlanRepository
 import com.spockledorf.wellprovisioned.domain.repository.PantryRepository
 import com.spockledorf.wellprovisioned.domain.repository.ReferenceDataRepository
 import com.spockledorf.wellprovisioned.domain.repository.ShoppingListRepository
@@ -84,6 +85,7 @@ class AccessibilityTest {
     @Inject lateinit var sampleData: SampleDataLoader
     @Inject lateinit var generator: ShoppingListGenerator
     @Inject lateinit var pantry: PantryRepository
+    @Inject lateinit var plan: MealPlanRepository
     @Inject lateinit var shopping: ShoppingListRepository
     @Inject lateinit var referenceData: ReferenceDataRepository
     @Inject lateinit var sync: SyncManager
@@ -123,8 +125,11 @@ class AccessibilityTest {
         waitFor(hasText(text(R.string.nav_plan)) and isSelectable())
         check("Plan")
 
-        waitFor(hasTestTag(PlanTags.cell(today, MealSlot.DINNER)))
-        compose.onNodeWithTag(PlanTags.cell(today, MealSlot.DINNER)).performClick()
+        // A planned recipe's line opens the recipe; its editor is behind the Edit button (M12).
+        val dinner = runBlocking { plan.entries(today, today) }.first { it.slot == MealSlot.DINNER }
+        val edit = if (dinner.recipeId != null) PlanTags.edit(dinner.id) else PlanTags.cell(today, MealSlot.DINNER)
+        waitFor(hasTestTag(edit))
+        compose.onNodeWithTag(edit).performClick()
         waitFor(hasText(text(R.string.slot_type_note)))
         check("Slot editor")
         compose.onNodeWithContentDescription(text(R.string.action_back)).performClick()

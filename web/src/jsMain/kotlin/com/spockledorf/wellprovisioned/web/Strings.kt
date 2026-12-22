@@ -18,6 +18,8 @@ internal object Strings {
     const val RECIPE_MISSING = "Recipe no longer exists"
     fun recipeServings(name: String, servings: Int) = if (servings == 1) "$name · 1 serving" else "$name · $servings servings"
     const val ADD_MEAL = "Add"
+    fun recipeLabel(day: String, slot: MealSlot, content: String) = "$day, ${slot(slot)}: $content. Open recipe"
+    fun editItem(content: String, slot: MealSlot, day: String) = "Edit $content, ${slot(slot)}, $day"
     fun cellLabel(day: String, slot: MealSlot, content: String?) = "$day, ${slot(slot)}: ${content ?: "nothing planned"}. Edit meal"
 
     // The slot editor, worded as Android's.
@@ -144,7 +146,8 @@ internal object Strings {
 
     const val NO_DATA_TITLE = "Nothing here yet"
     const val NO_DATA_MESSAGE = "Join your gist on the Sync tab to bring in your recipes, plan and list from your Android phone."
-    const val PLAN_NOTE = "Tap a meal to change it, or + to add another dish; changes sync to your Android phone. " +
+    const val EDIT_ITEM = "Edit"
+    const val PLAN_NOTE = "Tap a recipe to open it, $EDIT_ITEM to change it, or + to add another dish; changes sync to your Android phone. " +
         "The shopping list is made on Android: after planning, tap Make shopping list there."
 
     const val SYNC_TITLE = "Sync"

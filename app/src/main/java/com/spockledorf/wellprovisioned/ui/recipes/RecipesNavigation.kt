@@ -10,10 +10,13 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.navigation
 import com.spockledorf.wellprovisioned.ui.navigation.CookModeRoute
 import com.spockledorf.wellprovisioned.ui.navigation.ImportRoute
+import com.spockledorf.wellprovisioned.ui.navigation.PlanRecipeRoute
+import com.spockledorf.wellprovisioned.ui.navigation.PlanRoute
 import com.spockledorf.wellprovisioned.ui.navigation.RecipeDetailRoute
 import com.spockledorf.wellprovisioned.ui.navigation.RecipeEditorRoute
 import com.spockledorf.wellprovisioned.ui.navigation.RecipesGraph
 import com.spockledorf.wellprovisioned.ui.navigation.RecipesRoute
+import com.spockledorf.wellprovisioned.ui.navigation.navigateToTab
 
 /** The Recipes tab: list, detail and editor. */
 public fun NavGraphBuilder.recipesGraph(navController: NavController, onOpenSettings: () -> Unit) {
@@ -65,7 +68,10 @@ public fun NavGraphBuilder.recipesGraph(navController: NavController, onOpenSett
                 onSaved = { id, wasNew ->
                     if (wasNew) {
                         // Show the new recipe; Back from there returns to where the editor opened.
-                        navController.navigate(RecipeDetailRoute(id)) {
+                        // Without the recipe list below (a copy made from the plan), the page
+                        // belongs to the Plan tab, or the Recipes tab would show it with no list.
+                        val fromList = runCatching { navController.getBackStackEntry<RecipesRoute>() }.isSuccess
+                        navController.navigate(if (fromList) RecipeDetailRoute(id) else PlanRecipeRoute(id)) {
                             popUpTo<RecipeEditorRoute> { inclusive = true }
                         }
                     } else {
@@ -90,4 +96,11 @@ private fun NavController.deleteRecipeFromList(id: String) {
         navigate(RecipesRoute) { popUpTo<RecipesGraph> { inclusive = false } }
         currentBackStackEntry?.savedStateHandle?.set(RecipeListViewModel.DELETE_REQUEST_KEY, id)
     }
+}
+
+/** Deletes a recipe opened from the plan: on to the Recipes tab's list, whose snackbar offers undo. */
+internal fun NavController.deleteRecipeFromPlan(id: String) {
+    popBackStack<PlanRoute>(inclusive = false)
+    navigateToTab(RecipesGraph)
+    deleteRecipeFromList(id)
 }

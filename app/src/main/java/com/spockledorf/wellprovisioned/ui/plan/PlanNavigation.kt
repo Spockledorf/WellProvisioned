@@ -8,12 +8,17 @@ import androidx.navigation.NavController
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.navigation
+import androidx.navigation.toRoute
 import com.spockledorf.wellprovisioned.ui.navigation.CookModeRoute
 import com.spockledorf.wellprovisioned.ui.navigation.PlanGraph
+import com.spockledorf.wellprovisioned.ui.navigation.PlanRecipeRoute
 import com.spockledorf.wellprovisioned.ui.navigation.PlanRoute
+import com.spockledorf.wellprovisioned.ui.navigation.RecipeEditorRoute
 import com.spockledorf.wellprovisioned.ui.navigation.SlotEditorRoute
+import com.spockledorf.wellprovisioned.ui.recipes.RecipeDetailScreen
+import com.spockledorf.wellprovisioned.ui.recipes.deleteRecipeFromPlan
 
-/** The Plan tab: week view and the editor for one item of a meal. */
+/** The Plan tab: week view, the editor for one item of a meal, and a planned recipe's page. */
 public fun NavGraphBuilder.planGraph(
     navController: NavController,
     onOpenShop: () -> Unit,
@@ -33,9 +38,20 @@ public fun NavGraphBuilder.planGraph(
             }
             PlanScreen(
                 onEditItem = { date, slot, id -> navController.navigate(SlotEditorRoute(date.toEpochDay(), slot.name, id)) },
+                onOpenRecipe = { id, servings -> navController.navigate(PlanRecipeRoute(id, servings ?: 0)) },
                 onOpenShop = onOpenShop,
                 onOpenSettings = onOpenSettings,
                 viewModel = viewModel,
+            )
+        }
+        composable<PlanRecipeRoute> { entry ->
+            val route = entry.toRoute<PlanRecipeRoute>()
+            RecipeDetailScreen(
+                onBack = { navController.navigateUp() },
+                onEdit = { id -> navController.navigate(RecipeEditorRoute(recipeId = id)) },
+                onDuplicate = { id, copyName -> navController.navigate(RecipeEditorRoute(copyOfId = id, copyName = copyName)) },
+                onDelete = { id -> navController.deleteRecipeFromPlan(id) },
+                onCook = { id -> navController.navigate(CookModeRoute(id, route.servings)) },
             )
         }
         composable<SlotEditorRoute> {

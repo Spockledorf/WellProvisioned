@@ -3,11 +3,13 @@ package com.spockledorf.wellprovisioned.ui.plan
 import androidx.annotation.StringRes
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.junit4.AndroidComposeTestRule
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -88,7 +90,10 @@ class PlanFlowTest {
     }
 
     private fun openSlot(day: Long, slot: MealSlot) {
-        val cell = hasTestTag(PlanTags.cell(today.plusDays(day), slot))
+        // A recipe's line opens the recipe, so its editor is behind the Edit button.
+        val date = today.plusDays(day)
+        val first = runBlocking { plan.entries(date, date) }.firstOrNull { it.slot == slot }
+        val cell = hasTestTag(if (first?.recipeId != null) PlanTags.edit(first.id) else PlanTags.cell(date, slot))
         waitFor(hasTestTag(PlanTags.LIST))
         compose.onNode(hasTestTag(PlanTags.LIST)).performScrollToNode(cell)
         compose.onNode(cell).performClick()
@@ -267,5 +272,71 @@ class PlanFlowTest {
         waitFor(hasTestTag(PlanTags.cell(today, MealSlot.DINNER)))
         compose.onNodeWithContentDescription(text(R.string.plan_previous_week)).performClick()
         waitFor(hasTestTag(PlanTags.cell(today.minusDays(7), MealSlot.DINNER)))
+    }
+
+    /** Opens tonight's planned Tacos from the plan. */
+    private fun openTacos(servings: Int? = null) {
+        runBlocking {
+            recipes.saveRecipe(Recipe(id = "Tacos", name = "Tacos", servings = 4, directions = listOf("Fill the shells."))).getOrThrow()
+            plan.addEntry(MealPlanEntry(today, MealSlot.DINNER, MealEntryType.RECIPE, recipeId = "Tacos", servingsOverride = servings)).getOrThrow()
+        }
+        val line = hasTestTag(PlanTags.cell(today, MealSlot.DINNER)) and hasContentDescription("Tacos", substring = true)
+        waitFor(line)
+        compose.onNode(line).performClick()
+        waitFor(hasContentDescription(text(R.string.recipe_edit)))
+    }
+
+    private fun tab(@StringRes label: Int) = hasText(text(label)) and isSelectable()
+
+    /** M12: the page belongs to the Plan tab; the Recipes tab still opens the list. */
+    @Test
+    fun aPlannedRecipeOpensItsPageAndTheTabsStillWork() {
+        openTacos()
+        compose.onNode(tab(R.string.nav_plan)).assertIsSelected()
+        compose.onNodeWithContentDescription(text(R.string.action_back)).performClick()
+        waitFor(hasTestTag(PlanTags.LIST))
+
+        compose.onNode(hasTestTag(PlanTags.cell(today, MealSlot.DINNER))).performClick()
+        waitFor(hasContentDescription(text(R.string.recipe_edit)))
+        compose.onNode(tab(R.string.nav_recipes)).performClick()
+        waitFor(hasText("Easy Pancakes"))
+        compose.onNode(tab(R.string.nav_plan)).performClick()
+        waitGone(hasText("Easy Pancakes"))
+        // The Plan tab keeps its place; Back goes to the week.
+        waitFor(hasContentDescription(text(R.string.recipe_edit)))
+        compose.onNodeWithContentDescription(text(R.string.action_back)).performClick()
+        waitFor(hasTestTag(PlanTags.LIST))
+    }
+
+    @Test
+    fun cookModeFromAPlannedRecipesPageUsesThePlannedServings() {
+        openTacos(servings = 8)
+        compose.onNodeWithContentDescription(text(R.string.cook_mode_title)).performClick()
+        waitFor(hasText(compose.activity.resources.getQuantityString(R.plurals.cook_mode_servings, 8, 8)))
+    }
+
+    @Test
+    fun deletingFromAPlannedRecipesPageOffersUndoOnTheRecipeList() {
+        openTacos()
+        compose.onNodeWithContentDescription(text(R.string.action_more)).performClick()
+        compose.onNodeWithText(text(R.string.recipe_delete)).performClick()
+        waitFor(hasText(text(R.string.action_undo)))
+        compose.onNode(tab(R.string.nav_recipes)).assertIsSelected()
+        assertEquals(MealEntryType.NOTE, runBlocking { plan.entries(today, today) }.single().type)
+        compose.onNodeWithText(text(R.string.action_undo)).performClick()
+        compose.eventually { runBlocking { plan.entries(today, today) }.single().recipeId == "Tacos" }
+    }
+
+    @Test
+    fun aCopyMadeFromAPlannedRecipesPageStaysOnThePlanTab() {
+        openTacos()
+        compose.onNodeWithContentDescription(text(R.string.action_more)).performClick()
+        compose.onNodeWithText(text(R.string.recipe_duplicate)).performClick()
+        waitFor(hasText(text(R.string.action_save)))
+        compose.onNodeWithText(text(R.string.action_save)).performClick()
+        waitFor(tab(R.string.nav_plan))
+        compose.onNode(tab(R.string.nav_plan)).assertIsSelected()
+        compose.onNode(tab(R.string.nav_recipes)).performClick()
+        waitFor(hasText("Easy Pancakes"))
     }
 }

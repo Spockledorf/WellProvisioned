@@ -55,6 +55,8 @@
     <string name="recipe_directions">Directions</string>
     <string name="recipe_notes">Notes</string>
     <string name="recipe_source">Source</string>
+    <string name="recipe_source_open">Open in browser</string>
+    <string name="recipe_source_failed">No app on this phone can open that link.</string>
     <string name="recipe_no_ingredients">No ingredients yet.</string>
     <string name="recipe_no_directions">No directions yet.</string>
     <string name="recipe_step_number">%1$d.</string>
@@ -138,6 +140,8 @@
     <string name="plan_cell_description">%1$s, %2$s: %3$s</string>
     <string name="plan_cell_empty">nothing planned</string>
     <string name="plan_cell_action">Edit meal</string>
+    <string name="plan_open_recipe">Open recipe</string>
+    <string name="plan_edit_item">Edit %1$s, %2$s, %3$s</string>
     <string name="plan_week_start_rolling">Today (rolling 7 days)</string>
     <string name="plan_dialog_done">Done</string>
 

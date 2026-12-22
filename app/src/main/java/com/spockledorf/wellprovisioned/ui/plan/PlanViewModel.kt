@@ -47,8 +47,8 @@ public sealed interface SlotContent {
     public data class EatOut(val text: String?) : SlotContent
 }
 
-/** One item of a meal. */
-public data class PlanItemUi(val id: String, val content: SlotContent)
+/** One item of a meal. [recipeId] is the recipe its line opens, null when there is none to open. */
+public data class PlanItemUi(val id: String, val content: SlotContent, val recipeId: String? = null)
 
 /** One meal of a day: its items in order (M12: any number), empty when nothing is planned. */
 public data class PlanCellUi(val slot: MealSlot, val items: List<PlanItemUi> = emptyList())
@@ -135,7 +135,13 @@ public class PlanViewModel @Inject constructor(
                             date = day.date,
                             isToday = day.date == today,
                             cells = day.cells.map { cell ->
-                                PlanCellUi(cell.slot, cell.entries.map { PlanItemUi(it.id, describe(it, recipeNames, byId)) })
+                                PlanCellUi(cell.slot, cell.entries.map { entry ->
+                                    PlanItemUi(
+                                        id = entry.id,
+                                        content = describe(entry, recipeNames, byId),
+                                        recipeId = entry.recipeId?.takeIf { entry.type == MealEntryType.RECIPE && it in recipeNames },
+                                    )
+                                })
                             },
                         )
                     },

@@ -1,8 +1,13 @@
 package com.spockledorf.wellprovisioned.ui.recipes
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.test.assertHasNoClickAction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.ComposeContentTestRule
@@ -101,6 +106,24 @@ class RecipeScreensTest {
             WellProvisionedTheme { RecipeDetailContent(RecipeDetailUiState.NotFound, RecipeDetailActions()) }
         }
         compose.onNodeWithText(text(R.string.recipe_not_found)).assertIsDisplayed()
+    }
+
+    @Test
+    fun aSourceLinkOpensAndOtherSourcesArePlainText() {
+        val opened = mutableListOf<String>()
+        var source by mutableStateOf("www.example.com/chili")
+        compose.setContent {
+            WellProvisionedTheme {
+                RecipeDetailContent(
+                    state = RecipeDetailUiState.Loaded(Recipe(id = "1", name = "Chili", sourceUrl = source), null, emptyList()),
+                    actions = RecipeDetailActions(onOpenLink = { opened += it }),
+                )
+            }
+        }
+        compose.onNodeWithText("www.example.com/chili").performScrollTo().performClick()
+        assertEquals(listOf("https://www.example.com/chili"), opened)
+        source = "Grandma's cookbook"
+        compose.onNodeWithText("Grandma's cookbook").assertHasNoClickAction()
     }
 
     @Test

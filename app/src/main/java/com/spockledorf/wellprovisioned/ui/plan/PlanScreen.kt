@@ -21,6 +21,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
@@ -86,6 +87,9 @@ public object PlanTags {
     /** Any item of a meal, by its id. */
     public fun item(id: String): String = "item:$id"
 
+    /** A planned recipe's Edit button; its line opens the recipe (M12). */
+    public fun edit(id: String): String = "edit:$id"
+
     /** The "Add another" button of a meal that has something (M12). */
     public fun add(date: LocalDate, slot: MealSlot): String = "add:${date.toEpochDay()}:${slot.name}"
 }
@@ -94,6 +98,8 @@ public object PlanTags {
 public fun PlanScreen(
     /** Opens the editor for one item, or for a new item of the meal when the id is null. */
     onEditItem: (LocalDate, MealSlot, String?) -> Unit,
+    /** Opens a planned recipe's page, with the servings planned if not the recipe's own (M12). */
+    onOpenRecipe: (String, Int?) -> Unit,
     onOpenShop: () -> Unit,
     onOpenSettings: () -> Unit,
     viewModel: PlanViewModel = hiltViewModel(),
@@ -144,6 +150,7 @@ public fun PlanScreen(
             onWeekStartChange = viewModel::setWeekStart,
             onVisibleSlotsChange = viewModel::setVisibleSlots,
             onEditItem = onEditItem,
+            onOpenRecipe = onOpenRecipe,
         ),
     )
 }
@@ -158,6 +165,7 @@ public data class PlanActions(
     val onWeekStartChange: (WeekStart) -> Unit = {},
     val onVisibleSlotsChange: (Set<MealSlot>) -> Unit = {},
     val onEditItem: (LocalDate, MealSlot, String?) -> Unit = { _, _, _ -> },
+    val onOpenRecipe: (String, Int?) -> Unit = { _, _ -> },
 )
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -243,7 +251,7 @@ public fun PlanContent(
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 items(state.days, key = { it.date.toEpochDay() }) { day ->
-                    DayCard(day, onEditItem = actions.onEditItem)
+                    DayCard(day, onEditItem = actions.onEditItem, onOpenRecipe = actions.onOpenRecipe)
                 }
             }
         }
@@ -286,7 +294,11 @@ private fun OverflowMenu(
 }
 
 @Composable
-private fun DayCard(day: PlanDayUi, onEditItem: (LocalDate, MealSlot, String?) -> Unit) {
+private fun DayCard(
+    day: PlanDayUi,
+    onEditItem: (LocalDate, MealSlot, String?) -> Unit,
+    onOpenRecipe: (String, Int?) -> Unit,
+) {
     val colors = if (day.isToday) {
         CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)
     } else {
@@ -312,17 +324,23 @@ private fun DayCard(day: PlanDayUi, onEditItem: (LocalDate, MealSlot, String?) -
         }
         day.cells.forEachIndexed { index, cell ->
             if (index > 0) HorizontalDivider(Modifier.padding(horizontal = 16.dp))
-            SlotRow(day.date, cell, onEditItem = { id -> onEditItem(day.date, cell.slot, id) })
+            SlotRow(day.date, cell, onEditItem = { id -> onEditItem(day.date, cell.slot, id) }, onOpenRecipe = onOpenRecipe)
         }
     }
 }
 
 /**
- * One meal: its label, then each item on its own line (M12), each opening its editor. An empty
- * meal is one "Add" row; a meal with something has an Add button for another item.
+ * One meal: its label, then each item on its own line (M12). A recipe's line opens the recipe,
+ * with an Edit button beside it; any other item's line opens its editor. An empty meal is one
+ * "Add" row; a meal with something has an Add button for another item.
  */
 @Composable
-private fun SlotRow(date: LocalDate, cell: PlanCellUi, onEditItem: (String?) -> Unit) {
+private fun SlotRow(
+    date: LocalDate,
+    cell: PlanCellUi,
+    onEditItem: (String?) -> Unit,
+    onOpenRecipe: (String, Int?) -> Unit,
+) {
     val slot = slotName(cell.slot)
     val day = formatDate(date, DAY_LONG)
     if (cell.items.isEmpty()) {
@@ -349,20 +367,39 @@ private fun SlotRow(date: LocalDate, cell: PlanCellUi, onEditItem: (String?) -> 
         Column(Modifier.weight(1f)) {
             cell.items.forEachIndexed { index, item ->
                 val text = contentText(item.content)
-                MealLine(
-                    description = stringResource(R.string.plan_cell_description, slot, day, text),
-                    actionLabel = stringResource(R.string.plan_cell_action),
-                    tag = if (index == 0) PlanTags.cell(date, cell.slot) else PlanTags.item(item.id),
-                    onClick = { onEditItem(item.id) },
-                ) {
-                    // The label once, beside the first item; the rest line up under it.
-                    if (index == 0) SlotLabel(slot) else Box(Modifier.width(SLOT_LABEL_WIDTH))
-                    Text(
-                        text,
-                        style = MaterialTheme.typography.bodyLarge,
-                        fontWeight = if (item.content is SlotContent.Recipe) FontWeight.Medium else FontWeight.Normal,
+                val recipeId = item.recipeId
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    MealLine(
+                        description = stringResource(R.string.plan_cell_description, slot, day, text),
+                        actionLabel = stringResource(if (recipeId != null) R.string.plan_open_recipe else R.string.plan_cell_action),
+                        tag = if (index == 0) PlanTags.cell(date, cell.slot) else PlanTags.item(item.id),
+                        onClick = {
+                            if (recipeId != null) {
+                                onOpenRecipe(recipeId, (item.content as? SlotContent.Recipe)?.servings)
+                            } else {
+                                onEditItem(item.id)
+                            }
+                        },
                         modifier = Modifier.weight(1f),
-                    )
+                    ) {
+                        // The label once, beside the first item; the rest line up under it.
+                        if (index == 0) SlotLabel(slot) else Box(Modifier.width(SLOT_LABEL_WIDTH))
+                        Text(
+                            text,
+                            style = MaterialTheme.typography.bodyLarge,
+                            fontWeight = if (item.content is SlotContent.Recipe) FontWeight.Medium else FontWeight.Normal,
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+                    if (recipeId != null) {
+                        IconButton(onClick = { onEditItem(item.id) }, modifier = Modifier.testTag(PlanTags.edit(item.id))) {
+                            Icon(
+                                Icons.Filled.Edit,
+                                contentDescription = stringResource(R.string.plan_edit_item, text, slot, day),
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
                 }
             }
         }
@@ -396,10 +433,11 @@ private fun MealLine(
     actionLabel: String,
     tag: String,
     onClick: () -> Unit,
+    modifier: Modifier = Modifier,
     content: @Composable RowScope.() -> Unit,
 ) {
     Row(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .heightIn(min = 48.dp)
             // Before clearAndSetSemantics, which would clear it.
@@ -412,13 +450,13 @@ private fun MealLine(
                     true
                 }
             }
-            .padding(horizontal = 16.dp, vertical = 10.dp),
+            .padding(start = 16.dp, end = 4.dp, top = 10.dp, bottom = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
         content = content,
     )
 }
 
-private val SLOT_LABEL_WIDTH = 96.dp
+private val SLOT_LABEL_WIDTH = 80.dp
 
 @Composable
 internal fun WeekStartDialog(current: WeekStart, onSelect: (WeekStart) -> Unit, onDismiss: () -> Unit) {
@@ -499,8 +537,8 @@ private fun PlanPreview() {
                             PlanCellUi(
                                 MealSlot.DINNER,
                                 listOf(
-                                    PlanItemUi("b", SlotContent.Recipe("Chili")),
-                                    PlanItemUi("c", SlotContent.Recipe("Cornbread")),
+                                    PlanItemUi("b", SlotContent.Recipe("Chili"), recipeId = "chili"),
+                                    PlanItemUi("c", SlotContent.Recipe("Cornbread"), recipeId = "cornbread"),
                                     PlanItemUi("d", SlotContent.Note("Salad")),
                                 ),
                             ),

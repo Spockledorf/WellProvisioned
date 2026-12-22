@@ -9,6 +9,7 @@ import com.spockledorf.wellprovisioned.domain.backup.BackupSettings
 import com.spockledorf.wellprovisioned.domain.backup.BackupTag
 import com.spockledorf.wellprovisioned.domain.model.MealEntryType
 import com.spockledorf.wellprovisioned.domain.model.MealSlot
+import com.spockledorf.wellprovisioned.domain.plan.DateRange
 import com.spockledorf.wellprovisioned.domain.platform.dateOf
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -163,5 +164,14 @@ class PlanEditsTest {
     @Test
     fun the_plan_shows_planned_servings_as_android_does() {
         assertEquals("Chili · 8 servings", Views.entryText(data, Views.planDays(data, Views.week(data, dateOf(2026, 12, 14), 0)).first().cells.last().entry!!))
+    }
+
+    @Test
+    fun only_a_recipe_that_still_exists_opens_from_the_plan() {
+        val note = Edits.saveItem(data, "2026-12-14", MealSlot.DINNER, null, Edits.Meal(MealEntryType.NOTE, text = "Salad"), now = 50)
+        fun opens(file: BackupFile) = Views.planDays(file, DateRange(dateOf(2026, 12, 14), dateOf(2026, 12, 14))).single()
+            .cells.single { it.slot == MealSlot.DINNER }.entries.map { Views.recipeToOpen(file, it) }
+        assertEquals(listOf("chili", null), opens(note))
+        assertEquals(listOf<String?>(null, null), opens(note.copy(recipes = emptyList())))
     }
 }

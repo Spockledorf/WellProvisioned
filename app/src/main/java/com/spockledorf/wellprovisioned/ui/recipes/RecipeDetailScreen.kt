@@ -1,5 +1,6 @@
 package com.spockledorf.wellprovisioned.ui.recipes
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -9,8 +10,10 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material.icons.Icons
@@ -39,26 +42,32 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.spockledorf.wellprovisioned.R
 import com.spockledorf.wellprovisioned.domain.model.Recipe
+import com.spockledorf.wellprovisioned.domain.recipes.webLink
 import com.spockledorf.wellprovisioned.ui.components.LoadErrorState
 import com.spockledorf.wellprovisioned.ui.components.LoadingState
 import com.spockledorf.wellprovisioned.ui.theme.WellProvisionedTheme
+import kotlinx.coroutines.launch
 
 @Composable
 public fun RecipeDetailScreen(
@@ -74,6 +83,8 @@ public fun RecipeDetailScreen(
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val resources = LocalResources.current
     val snackbarHostState = remember { SnackbarHostState() }
+    val uriHandler = LocalUriHandler.current
+    val scope = rememberCoroutineScope()
     CookedItHost(viewModel.cooking, snackbarHostState)
     AddToPlanHost(viewModel.planning, snackbarHostState)
 
@@ -84,6 +95,12 @@ public fun RecipeDetailScreen(
             onCooked = viewModel::startCooking,
             onAddToPlan = viewModel::startPlanning,
             onCook = { onCook(viewModel.recipeId) },
+            onOpenLink = { link ->
+                // Throws when nothing on the phone opens web pages.
+                runCatching { uriHandler.openUri(link) }.onFailure {
+                    scope.launch { snackbarHostState.showSnackbar(resources.getString(R.string.recipe_source_failed)) }
+                }
+            },
             onBack = onBack,
             onEdit = { onEdit(viewModel.recipeId) },
             onToggleFavorite = viewModel::toggleFavorite,
@@ -104,6 +121,8 @@ public data class RecipeDetailActions(
     val onCooked: () -> Unit = {},
     val onAddToPlan: () -> Unit = {},
     val onCook: () -> Unit = {},
+    /** Opens the recipe's source page in the browser (M12). */
+    val onOpenLink: (String) -> Unit = {},
 )
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -141,7 +160,7 @@ public fun RecipeDetailContent(
                     .padding(24.dp),
                 contentAlignment = Alignment.Center,
             ) { Text(stringResource(R.string.recipe_not_found)) }
-            is RecipeDetailUiState.Loaded -> RecipeBody(state, Modifier.padding(padding))
+            is RecipeDetailUiState.Loaded -> RecipeBody(state, actions.onOpenLink, Modifier.padding(padding))
         }
     }
 }
@@ -200,7 +219,7 @@ private fun DetailActions(recipe: Recipe, actions: RecipeDetailActions) {
 }
 
 @Composable
-private fun RecipeBody(state: RecipeDetailUiState.Loaded, modifier: Modifier = Modifier) {
+private fun RecipeBody(state: RecipeDetailUiState.Loaded, onOpenLink: (String) -> Unit, modifier: Modifier = Modifier) {
     val recipe = state.recipe
     LazyColumn(
         modifier = modifier.fillMaxSize(),
@@ -227,7 +246,27 @@ private fun RecipeBody(state: RecipeDetailUiState.Loaded, modifier: Modifier = M
         recipe.sourceUrl?.let { url ->
             item(key = "source") {
                 SectionTitle(stringResource(R.string.recipe_source))
-                Text(url, style = MaterialTheme.typography.bodyMedium)
+                val link = webLink(url)
+                if (link == null) {
+                    Text(url, style = MaterialTheme.typography.bodyMedium)
+                } else {
+                    // The phone's browser opens the page; the app itself asks nothing of the network.
+                    Text(
+                        url,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.primary,
+                        textDecoration = TextDecoration.Underline,
+                        modifier = Modifier
+                            .clickable(
+                                onClickLabel = stringResource(R.string.recipe_source_open),
+                                role = Role.Button,
+                                onClick = { onOpenLink(link) },
+                            )
+                            .fillMaxWidth()
+                            .heightIn(min = 48.dp)
+                            .wrapContentHeight(Alignment.CenterVertically),
+                    )
+                }
             }
         }
     }
