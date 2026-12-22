@@ -44,12 +44,12 @@ RecipeIngredient (id, recipeId, sortOrder, quantity?, unitId?, ingredientId, pre
 ## Meal plan
 
 ```
-MealPlanEntry (id, date, slot, type, recipeId?, text?, leftoversFromEntryId?, servingsOverride?, createdAt, updatedAt)
+MealPlanEntry (id, date, slot, type, recipeId?, text?, leftoversFromEntryId?, servingsOverride?, createdAt, updatedAt, position)
                 slot = BREAKFAST | LUNCH | DINNER | SNACK
                 type = RECIPE | NOTE | LEFTOVERS | EAT_OUT
 ```
 
-- Unique on `(date, slot)` in the MVP (one thing per slot). Revisit if multiple dishes per slot is wanted.
+- A meal (`date`, `slot`) holds any number of entries since M12, of any mix of types, listed by `position` (from 0), then `createdAt`, then `id`. Until M12 it was unique on `(date, slot)`; the Room table loses that index in database version 4.
 - Only `RECIPE` entries contribute to the shopping list.
 - Deleting a recipe that is in the plan converts those entries to `NOTE` with the recipe's name rather than silently losing the plan.
 
@@ -124,7 +124,7 @@ The token, passphrase and gist ID are kept in the `sync` shared preferences (tok
 A single JSON file with `schemaVersion`, and arrays for every table above (settings included). Import is **replace-all after confirmation**, wrapped in one transaction. Include a round-trip test: export, wipe, import, compare.
 
 As built (M6; the file format and its checks in `shared/` `domain/backup/`, used by the web app too; reading and writing the database in the app's `data/backup/`):
-- Top-level fields: `format` (always `"well-provisioned-backup"`), `schemaVersion` (2 since M7, 3 since M8; older files still restore: no pantry or last prices, and the current tax rate stays), `exportedAt`, `settings` (week start, meals shown, unit preference, theme, sales tax), then one array per table: `categories`, `aisles`, `units`, `tags`, `ingredients`, `recipes`, `recipeTags`, `recipeIngredients`, `mealPlanEntries`, `shoppingLists`, `shoppingItems` (with their price columns), `pantryItems`, `lastPrices`. Dates are ISO strings. Pretty-printed, rows in a stable order, so two backups diff cleanly.
+- Top-level fields: `format` (always `"well-provisioned-backup"`), `schemaVersion` (2 since M7, 3 since M8, 4 since M12: several plan entries per meal, each with `position`; older files still restore: no pantry or last prices, the current tax rate stays, and each plan entry is first in its meal), `exportedAt`, `settings` (week start, meals shown, unit preference, theme, sales tax), then one array per table: `categories`, `aisles`, `units`, `tags`, `ingredients`, `recipes`, `recipeTags`, `recipeIngredients`, `mealPlanEntries`, `shoppingLists`, `shoppingItems` (with their price columns), `pantryItems`, `lastPrices`. Dates are ISO strings. Pretty-printed, rows in a stable order, so two backups diff cleanly.
 - Import parses and checks the whole file before touching anything: unique ids, every reference present (recipe, ingredient, unit, aisle, list, leftovers source). A failure gives one of: not a backup, made by a newer version (`schemaVersion` above the app's), or damaged; data is unchanged.
 - Then, in one transaction: delete every table (children first), insert parents first, insert plan entries without their leftovers links, then set the links. Settings are written after the transaction; unknown setting values are skipped. Unknown JSON fields are ignored, so a later version can add fields without breaking older ones.
 - Files are picked with the system file picker (Storage Access Framework), so no storage permission. Files over 50 MB are refused.

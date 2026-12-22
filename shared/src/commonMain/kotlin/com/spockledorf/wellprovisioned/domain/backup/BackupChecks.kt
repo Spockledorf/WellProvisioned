@@ -25,7 +25,7 @@ public object BackupChecks {
             unique(tags) { it.id } && unique(tags) { it.name.lowercase() } && unique(ingredients) { it.id } &&
             unique(ingredients) { it.normalizedName } && unique(recipes) { it.id } &&
             unique(recipeIngredients) { it.id } && unique(mealPlanEntries) { it.id } &&
-            unique(mealPlanEntries) { it.date to it.slot } && unique(shoppingLists) { it.id } &&
+            unique(shoppingLists) { it.id } &&
             unique(shoppingItems) { it.id } && unique(recipeTags) { it.recipeId to it.tagId } &&
             ingredients.all { ok(it.defaultAisleId, aisleIds) } &&
             recipes.all { ok(it.categoryId, categoryIds) } &&

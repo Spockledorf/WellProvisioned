@@ -137,10 +137,26 @@ class SyncMergeTest {
     }
 
     @Test
-    fun example19and20_aNewMealInAnOccupiedSlotReplacesTheOlderAndLeftoversFollow() {
+    fun example20_differentThingsAddedToTheSameMealOnBothDevicesAreBothKept() {
+        val base = file(recipes = listOf(recipe("r", "Soup"), recipe("c", "Cornbread")))
+        // Both devices added to Monday dinner while apart (M12: a meal holds several items).
+        val local = base.copy(mealPlanEntries = listOf(entry("e-here", "2026-12-14", "r", 300)))
+        val remote = base.copy(
+            mealPlanEntries = listOf(
+                entry("e-there", "2026-12-14", "c", 250),
+                entry("e-left", "2026-12-15", updatedAt = 250, leftoversFrom = "e-there"),
+            ),
+        )
+        val merged = merge(base, local, remote)
+        assertEquals(listOf("e-here", "e-left", "e-there"), merged.mealPlanEntries.map { it.id })
+        assertEquals("e-there", merged.mealPlanEntries.single { it.id == "e-left" }.leftoversFromEntryId, "leftovers keep their own meal")
+    }
+
+    @Test
+    fun example20b_theSameThingAddedToTheSameMealOnBothDevicesIsKeptOnce() {
         val soup = recipe("r", "Soup")
         val base = file(recipes = listOf(soup))
-        // Both devices planned Monday dinner; this device later (300) than the other (250).
+        // Both devices planned Soup for Monday dinner while apart (as when both load the sample week).
         val local = base.copy(mealPlanEntries = listOf(entry("e-here", "2026-12-14", "r", 300)))
         val remote = base.copy(
             mealPlanEntries = listOf(
@@ -150,7 +166,7 @@ class SyncMergeTest {
         )
         val merged = merge(base, local, remote)
         assertEquals(listOf("e-here", "e-left"), merged.mealPlanEntries.map { it.id })
-        assertEquals("e-here", merged.mealPlanEntries.single { it.id == "e-left" }.leftoversFromEntryId)
+        assertEquals("e-here", merged.mealPlanEntries.single { it.id == "e-left" }.leftoversFromEntryId, "leftovers follow the kept meal")
     }
 
     @Test

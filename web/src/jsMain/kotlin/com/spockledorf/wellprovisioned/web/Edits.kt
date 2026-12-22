@@ -125,8 +125,9 @@ internal object Edits {
         val leftoversFromEntryId: String? = null,
     )
 
+    /** The first item of a meal, in meal order. */
     fun entryIn(data: BackupFile, date: String, slot: MealSlot): BackupPlanEntry? =
-        data.mealPlanEntries.firstOrNull { it.date == date && it.slot == slot }
+        data.mealPlanEntries.filter { it.date == date && it.slot == slot }.minWithOrNull(compareBy<BackupPlanEntry> { it.position }.thenBy { it.createdAt }.thenBy { it.id })
 
     /**
      * Fills a slot, replacing what was there, by the rules Android's database applies when it saves
@@ -157,7 +158,9 @@ internal object Edits {
             updatedAt = now,
         )
         if (existing != null && entry == existing.copy(updatedAt = now)) return data
-        return data.copy(mealPlanEntries = data.mealPlanEntries.filterNot { it.date == date && it.slot == slot } + entry)
+        // Only this item is replaced: a meal may hold others since M12.
+        val others = data.mealPlanEntries.filterNot { it.id == existing?.id }
+        return data.copy(mealPlanEntries = others + entry.copy(position = existing?.position ?: 0))
     }
 
     /** Empties a slot. The entry is returned too, so the page can offer to undo. */

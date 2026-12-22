@@ -139,6 +139,8 @@ public data class BackupPlanEntry(
     val servingsOverride: Int? = null,
     val createdAt: Long,
     val updatedAt: Long,
+    /** Order within the meal (since backup schemaVersion 4, M12); absent in older files, where each meal had one item. */
+    val position: Int = 0,
 ) {
     public companion object
 }

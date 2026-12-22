@@ -8,7 +8,8 @@ public enum class MealSlot { BREAKFAST, LUNCH, DINNER, SNACK }
 public enum class MealEntryType { RECIPE, NOTE, LEFTOVERS, EAT_OUT }
 
 /**
- * One planned slot; one entry per (date, slot).
+ * One item in a meal. A meal (date and slot) holds any number of items since M12, listed by
+ * [position], then by [createdAt].
  *
  * @property text the note for NOTE and EAT_OUT entries (optional otherwise).
  * @property leftoversFromEntryId for LEFTOVERS, the entry whose leftovers these are, if known.
@@ -25,4 +26,6 @@ public data class MealPlanEntry(
     val id: String = newId(),
     val createdAt: Long = 0L,
     val updatedAt: Long = 0L,
+    /** Order within the meal, from 0 (M12). */
+    val position: Int = 0,
 )

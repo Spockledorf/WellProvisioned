@@ -51,7 +51,15 @@ public data class DateRange(val start: LocalDate, val end: LocalDate) {
 }
 
 /** One slot on one day, empty or filled. */
-public data class PlanCell(val slot: MealSlot, val entry: MealPlanEntry?)
+/** One meal of one day: its items in order (M12: any number). */
+public data class PlanCell(val slot: MealSlot, val entries: List<MealPlanEntry>) {
+    /** The first item, for screens that still show one per meal; goes when both apps show every item (M12). */
+    val entry: MealPlanEntry? get() = entries.firstOrNull()
+}
+
+/** The order of a meal's items: by position, then by when they were added, then by id, so every device agrees. */
+public val MEAL_ORDER: Comparator<MealPlanEntry> =
+    compareBy<MealPlanEntry> { it.position }.thenBy { it.createdAt }.thenBy { it.id }
 
 public data class PlanDay(val date: LocalDate, val cells: List<PlanCell>)
 
@@ -60,20 +68,20 @@ public data class PlanDay(val date: LocalDate, val cells: List<PlanCell>)
  * has an entry that day, so hiding a meal never hides something already planned.
  */
 public fun buildWeek(range: DateRange, entries: List<MealPlanEntry>, visibleSlots: Set<MealSlot>): List<PlanDay> {
-    val bySlot = entries.filter { it.date in range }.associateBy { it.date to it.slot }
+    val bySlot = entries.filter { it.date in range }.groupBy { it.date to it.slot }
     return range.days.map { date ->
         PlanDay(
             date = date,
             cells = MealSlot.entries
                 .filter { it in visibleSlots || (date to it) in bySlot }
-                .map { slot -> PlanCell(slot, bySlot[date to slot]) },
+                .map { slot -> PlanCell(slot, bySlot[date to slot].orEmpty().sortedWith(MEAL_ORDER)) },
         )
     }
 }
 
 /**
- * Copies [source] entries [byDays] later, as new entries. Slots in [occupied] are skipped, never
- * overwritten. Leftovers keep pointing at their meal when that meal is copied too.
+ * Copies [source] entries [byDays] later, as new entries, whole meals with their order. Slots in
+ * [occupied] are skipped, never added to. Leftovers keep pointing at their meal when that meal is copied too.
  */
 public fun copyEntries(
     source: List<MealPlanEntry>,

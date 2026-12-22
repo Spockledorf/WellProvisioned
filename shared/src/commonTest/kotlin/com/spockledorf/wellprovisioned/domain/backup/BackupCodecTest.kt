@@ -60,6 +60,25 @@ class BackupCodecTest {
     }
 
     @Test
+    fun version_4_keeps_several_items_in_a_meal_in_order() {
+        assertEquals(4, BackupCodec.SCHEMA_VERSION)
+        val meal = listOf(
+            BackupPlanEntry("a", "2026-12-15", MealSlot.DINNER, MealEntryType.RECIPE, recipeId = null, createdAt = 1, updatedAt = 1),
+            BackupPlanEntry("b", "2026-12-15", MealSlot.DINNER, MealEntryType.NOTE, text = "Salad", position = 1, createdAt = 1, updatedAt = 1),
+        )
+        val several = file.copy(mealPlanEntries = meal)
+        assertEquals(several, BackupCodec.decode(BackupCodec.encode(several)))
+    }
+
+    @Test
+    fun a_version_3_file_reads_with_each_item_first_in_its_meal() {
+        val text = """{"format":"well-provisioned-backup","schemaVersion":3,"exportedAt":5,
+            "settings":{"weekStart":"MONDAY","visibleSlots":["DINNER"],"unitPreference":"US","themeMode":"SYSTEM"},
+            "mealPlanEntries":[{"id":"e","date":"2026-12-15","slot":"DINNER","type":"NOTE","text":"Tacos","createdAt":1,"updatedAt":1}]}"""
+        assertEquals(0, BackupCodec.decode(text).mealPlanEntries.single().position)
+    }
+
+    @Test
     fun refuses_a_newer_version() {
         val newer = BackupCodec.encode(file.copy(schemaVersion = BackupCodec.SCHEMA_VERSION + 1))
         assertEquals(BackupException.Reason.NEWER_VERSION, reason(newer))

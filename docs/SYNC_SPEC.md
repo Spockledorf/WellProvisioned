@@ -45,12 +45,12 @@ Some things must be unique, and two devices can each add their own before they f
 |---|---|---|
 | ingredients | normalized name | the one in the base, else the smaller id |
 | tags | name, any case | the one in the base, else the smaller id |
-| plan entries | date and meal | the newer `updatedAt`, then as above |
+| plan entries | date, meal, kind, recipe and text (any case): the same thing in the same meal (M12; before, date and meal) | the newer `updatedAt`, then as above |
 | pantry items | key | the newer `updatedAt`, then as above |
 | shopping lists | (the app keeps one list) | the newer `generatedAt`, then as above |
 | shopping items | list and key | the newer `updatedAt`, then as above |
 
-Everything that used a dropped duplicate is repointed to the kept one: recipes and the list use the kept "garlic" (example 17), recipe tags use the kept tag (example 18), leftovers point at the kept plan entry (example 19), a new meal in an occupied slot replaces the older one (example 20), and two shopping lists become the newer one, holding the other's items too, joined by key (example 25). Items the other list held for another week stay until the next rebuild of the list removes them (SHOPPING_LIST_SPEC.md section 7: bought and manual items are kept).
+Everything that used a dropped duplicate is repointed to the kept one: recipes and the list use the kept "garlic" (example 17), recipe tags use the kept tag (example 18), leftovers point at the kept plan entry (example 19), different things added to the same meal on two devices are all kept, since a meal holds several items (M12, example 20), while the same thing added on both is kept once (example 20b), and two shopping lists become the newer one, holding the other's items too, joined by key (example 25). Items the other list held for another week stay until the next rebuild of the list removes them (SHOPPING_LIST_SPEC.md section 7: bought and manual items are kept).
 
 ## 6. Things that are still used come back
 

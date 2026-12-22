@@ -89,8 +89,10 @@ public object SyncMerge {
                 unit.tagIds.map { tagMap[it] ?: it }.toSet(),
             )
         }
+        // A meal holds several items since M12, so different items are all kept (SYNC_SPEC example 20);
+        // the same thing added to the same meal on both devices is kept once (example 20b).
         val entryResult = ThreeWayMerge.dedupe(
-            entries.values, { it.id }, { it.date to it.slot },
+            entries.values, { it.id }, { listOf(it.date, it.slot, it.type, it.recipeId, it.text?.trim()?.lowercase()) },
             inBase(b.mealPlanEntries) { it.id },
         ) { it.updatedAt }
         val mergedEntries = entryResult.rows.map { e ->

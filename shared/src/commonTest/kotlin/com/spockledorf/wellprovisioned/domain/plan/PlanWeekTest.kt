@@ -25,7 +25,9 @@ class PlanWeekTest {
         text: String? = null,
         id: String = "$date-$slot",
         leftoversFrom: String? = null,
-    ) = MealPlanEntry(date, slot, type, recipeId = recipeId, text = text, id = id, leftoversFromEntryId = leftoversFrom)
+        position: Int = 0,
+        createdAt: Long = 0L,
+    ) = MealPlanEntry(date, slot, type, recipeId = recipeId, text = text, id = id, leftoversFromEntryId = leftoversFrom, createdAt = createdAt, position = position)
 
     @Test
     fun rollingWeekStartsToday() {
@@ -58,8 +60,8 @@ class PlanWeekTest {
         val days = buildWeek(week, listOf(dinner), setOf(MealSlot.DINNER, MealSlot.BREAKFAST, MealSlot.LUNCH))
         assertEquals(week.days, days.map { it.date })
         assertEquals(listOf(MealSlot.BREAKFAST, MealSlot.LUNCH, MealSlot.DINNER), days[0].cells.map { it.slot })
-        assertEquals(dinner, days[0].cells[2].entry)
-        assertNull(days[1].cells[2].entry)
+        assertEquals(listOf(dinner), days[0].cells[2].entries)
+        assertEquals(emptyList(), days[1].cells[2].entries)
     }
 
     @Test
@@ -75,7 +77,36 @@ class PlanWeekTest {
     fun entriesOutsideTheRangeAreIgnored() {
         val week = WeekStart.Today.weekContaining(today)
         val days = buildWeek(week, listOf(entry(today.plusDays(-(1).toLong()), MealSlot.DINNER)), setOf(MealSlot.DINNER))
-        assertTrue(days.all { day -> day.cells.all { it.entry == null } })
+        assertTrue(days.all { day -> day.cells.all { it.entries.isEmpty() } })
+    }
+
+    @Test
+    fun aMealListsAllItsItemsByPositionThenByWhenTheyWereAdded() {
+        val week = WeekStart.Today.weekContaining(today)
+        val chili = entry(today, MealSlot.DINNER, id = "chili", position = 0)
+        val salad = entry(today, MealSlot.DINNER, MealEntryType.NOTE, recipeId = null, text = "Salad", id = "salad", position = 2)
+        // Two devices both added a second item while apart: the earlier one comes first.
+        val cornbread = entry(today, MealSlot.DINNER, id = "cornbread", position = 1, createdAt = 100)
+        val pie = entry(today, MealSlot.DINNER, id = "pie", position = 1, createdAt = 200)
+        val days = buildWeek(week, listOf(salad, pie, chili, cornbread), setOf(MealSlot.DINNER))
+        assertEquals(listOf("chili", "cornbread", "pie", "salad"), days[0].cells.single().entries.map { it.id })
+    }
+
+    @Test
+    fun copyingTakesWholeMealsInOrderAndSkipsMealsThatHaveSomething() {
+        val monday = dateOf(2026, 12, 7)
+        val source = listOf(
+            entry(monday, MealSlot.DINNER, id = "chili", position = 0),
+            entry(monday, MealSlot.DINNER, id = "cornbread", position = 1),
+            entry(monday, MealSlot.DINNER, MealEntryType.NOTE, recipeId = null, text = "Salad", id = "salad", position = 2),
+            entry(monday, MealSlot.LUNCH, id = "soup"),
+            entry(monday, MealSlot.LUNCH, id = "bread", position = 1),
+        )
+        var n = 0
+        val copies = copyEntries(source, byDays = 7, occupied = setOf(monday.plusDays(7) to MealSlot.LUNCH), newId = { "new${n++}" })
+        assertEquals(listOf(MealSlot.DINNER), copies.map { it.slot }.distinct(), "lunch already has something this week")
+        assertEquals(listOf(0, 1, 2), copies.map { it.position })
+        assertEquals(listOf("r", "r", null), copies.map { it.recipeId })
     }
 
     @Test

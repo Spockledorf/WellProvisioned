@@ -60,7 +60,7 @@ internal object Views {
 
     private fun entries(data: BackupFile): List<MealPlanEntry> = data.mealPlanEntries.mapNotNull { row ->
         val date = runCatching { parseDate(row.date) }.getOrNull() ?: return@mapNotNull null
-        MealPlanEntry(date, row.slot, row.type, row.recipeId, row.servingsOverride, row.text, row.leftoversFromEntryId, row.id, row.createdAt, row.updatedAt)
+        MealPlanEntry(date, row.slot, row.type, row.recipeId, row.servingsOverride, row.text, row.leftoversFromEntryId, row.id, row.createdAt, row.updatedAt, row.position)
     }
 
     fun planDays(data: BackupFile, range: DateRange): List<PlanDay> = buildWeek(range, entries(data), data.settings.visibleSlots.toSet())

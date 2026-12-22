@@ -25,8 +25,12 @@ public object BackupCodec {
     public const val FORMAT: String = "well-provisioned-backup"
 
     /** Version of the file format (not the database). Older files stay readable. */
-    /** 2 since M7 (pantry), 3 since M8 (prices, tax). Older files restore; newer ones are refused. */
-    public const val SCHEMA_VERSION: Int = 3
+    /**
+     * 2 since M7 (pantry), 3 since M8 (prices, tax), 4 since M12 (several items per meal, with
+     * their order). Older files restore; newer ones are refused, so an app that knows only one
+     * item per meal never syncs a gist that has several and drops the rest.
+     */
+    public const val SCHEMA_VERSION: Int = 4
 
     private val json = Json {
         prettyPrint = true
