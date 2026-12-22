@@ -20,6 +20,8 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -69,16 +71,18 @@ public object SlotEditorTags {
     public const val LIST: String = "slotEditor"
     public const val NOTE: String = "slotEditor:note"
     public const val EAT_OUT: String = "slotEditor:eatOut"
+    public const val MOVE_UP: String = "slotEditor:moveUp"
+    public const val MOVE_DOWN: String = "slotEditor:moveDown"
 }
 
 /**
- * Fills one slot. [onClear] hands the clear to the plan screen so its undo snackbar outlives
- * this screen.
+ * Edits one item of a meal, or adds one (M12). [onRemove] hands the removal to the plan screen so
+ * its undo snackbar outlives this screen.
  */
 @Composable
 public fun SlotEditorScreen(
     onClose: () -> Unit,
-    onClear: (LocalDate, MealSlot) -> Unit,
+    onRemove: (String) -> Unit,
     /** Opens cook mode for a recipe and servings (M9); null hides the button. */
     onCook: ((String, Int?) -> Unit)? = null,
     viewModel: SlotEditorViewModel = hiltViewModel(),
@@ -105,7 +109,9 @@ public fun SlotEditorScreen(
             onCooked = viewModel::startCooked,
             onClose = onClose,
             onSave = viewModel::save,
-            onClear = { onClear(viewModel.date, viewModel.slot) },
+            onRemove = { viewModel.entryId?.let(onRemove) },
+            onMoveUp = { viewModel.move(-1) },
+            onMoveDown = { viewModel.move(1) },
             onTypeChange = viewModel::onTypeChange,
             onQueryChange = viewModel::onQueryChange,
             onRecipePicked = viewModel::onRecipePicked,
@@ -119,7 +125,9 @@ public fun SlotEditorScreen(
 public data class SlotEditorActions(
     val onClose: () -> Unit = {},
     val onSave: () -> Unit = {},
-    val onClear: () -> Unit = {},
+    val onRemove: () -> Unit = {},
+    val onMoveUp: () -> Unit = {},
+    val onMoveDown: () -> Unit = {},
     val onTypeChange: (MealEntryType) -> Unit = {},
     val onQueryChange: (String) -> Unit = {},
     val onRecipePicked: (String) -> Unit = {},
@@ -170,7 +178,7 @@ public fun SlotEditorContent(
                 },
                 actions = {
                     if (state.isFilled) {
-                        TextButton(onClick = actions.onClear) { Text(stringResource(R.string.slot_editor_clear)) }
+                        TextButton(onClick = actions.onRemove) { Text(stringResource(R.string.slot_editor_remove)) }
                     }
                     // A recipe is saved by tapping it.
                     if (draft.type != MealEntryType.RECIPE) {
@@ -189,6 +197,7 @@ public fun SlotEditorContent(
             contentPadding = PaddingValues(bottom = 24.dp),
         ) {
             state.planned?.let { meal -> item(key = "planned") { PlannedMealCard(meal, actions) } }
+            if (state.isFilled && state.mealSize > 1) item(key = "order") { OrderRow(state, actions) }
             item(key = "types") {
                 FlowRow(
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
@@ -385,6 +394,38 @@ private fun LeftoverChoice(label: String, selected: Boolean, onClick: () -> Unit
     }
 }
 
+/** "Item 2 of 3 in this meal", with move up and down (M12). */
+@Composable
+private fun OrderRow(state: SlotEditorUiState, actions: SlotEditorActions) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(start = 16.dp, end = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            stringResource(R.string.slot_editor_position, state.position + 1, state.mealSize),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.weight(1f),
+        )
+        IconButton(
+            onClick = actions.onMoveUp,
+            enabled = state.position > 0,
+            modifier = Modifier.testTag(SlotEditorTags.MOVE_UP),
+        ) {
+            Icon(Icons.Filled.KeyboardArrowUp, contentDescription = stringResource(R.string.slot_editor_move_up))
+        }
+        IconButton(
+            onClick = actions.onMoveDown,
+            enabled = state.position < state.mealSize - 1,
+            modifier = Modifier.testTag(SlotEditorTags.MOVE_DOWN),
+        ) {
+            Icon(Icons.Filled.KeyboardArrowDown, contentDescription = stringResource(R.string.slot_editor_move_down))
+        }
+    }
+}
+
 @Preview(showBackground = true)
 @Composable
 private fun SlotEditorPreview() {
@@ -400,6 +441,8 @@ private fun SlotEditorPreview() {
                 ),
                 hasAnyRecipes = true,
                 isFilled = true,
+                position = 1,
+                mealSize = 3,
             ),
             actions = SlotEditorActions(),
         )

@@ -11,6 +11,7 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.AndroidComposeTestRule
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
@@ -168,20 +169,64 @@ class PlanFlowTest {
     }
 
     @Test
-    fun editingASlotReplacesItAndClearCanBeUndone() {
+    fun editingAnItemChangesItAndRemoveCanBeUndone() {
         recipe(0, MealSlot.DINNER, "Tacos")
-        recipe(0, MealSlot.DINNER, "Tortellini")
+        recipe(0, MealSlot.DINNER, "Tortellini") // opens the first item, Tacos, and changes it
         assertEquals(listOf("Tortellini"), runBlocking { plan.entries(today, today) }.map { it.recipeId })
 
         openSlot(0, MealSlot.DINNER)
-        compose.onNodeWithText(text(R.string.slot_editor_clear)).performClick()
+        compose.onNodeWithText(text(R.string.slot_editor_remove)).performClick()
         backOnPlan()
-        waitFor(hasText(text(R.string.plan_cleared, text(R.string.slot_dinner))))
+        waitFor(hasText(text(R.string.plan_removed, text(R.string.slot_dinner))))
         compose.eventually { runBlocking { plan.entries(today, today) }.isEmpty() }
 
         compose.onNodeWithText(text(R.string.action_undo)).performClick()
         compose.eventually { runBlocking { plan.entries(today, today) }.isNotEmpty() }
         assertEquals("Tortellini", runBlocking { plan.entries(today, today) }.single().recipeId)
+    }
+
+    /** M12: Chili, Cornbread and a "Salad" note in one dinner; reorder, then remove one with undo. */
+    @Test
+    fun aMealHoldsSeveralItemsThatCanBeMovedAndRemoved() {
+        recipe(0, MealSlot.DINNER, "Tacos")
+        fun addToDinner() {
+            val add = hasTestTag(PlanTags.add(today, MealSlot.DINNER))
+            compose.onNode(hasTestTag(PlanTags.LIST)).performScrollToNode(add)
+            compose.onNode(add).performClick()
+            waitFor(hasTestTag(SlotEditorTags.LIST))
+        }
+        addToDinner()
+        compose.onNode(hasTestTag(SlotEditorTags.LIST)).performScrollToNode(hasText("Tortellini"))
+        compose.onNode(hasText("Tortellini") and hasClickAction()).performClick()
+        backOnPlan()
+        addToDinner()
+        pickType(R.string.slot_type_note)
+        compose.onNode(hasTestTag(SlotEditorTags.NOTE) and hasSetTextAction()).performTextInput("Salad")
+        compose.onNodeWithText(text(R.string.action_save)).performClick()
+        backOnPlan()
+
+        fun dinner() = runBlocking { plan.entries(today, today) }.filter { it.slot == MealSlot.DINNER }
+        compose.eventually { dinner().size == 3 }
+        assertEquals(listOf("Tacos", "Tortellini", null), dinner().map { it.recipeId })
+        val salad = dinner().last()
+        // Each item has its own line, read with its meal and day.
+        compose.onNode(hasTestTag(PlanTags.item(salad.id)) and hasContentDescription("Salad", substring = true)).assertExists()
+
+        // Move the salad up one place from its editor.
+        compose.onNode(hasTestTag(PlanTags.LIST)).performScrollToNode(hasTestTag(PlanTags.item(salad.id)))
+        compose.onNode(hasTestTag(PlanTags.item(salad.id))).performClick()
+        waitFor(hasText(text(R.string.slot_editor_position, 3, 3)))
+        compose.onNodeWithTag(SlotEditorTags.MOVE_UP).performClick()
+        waitFor(hasText(text(R.string.slot_editor_position, 2, 3)))
+        assertEquals(listOf("Tacos", null, "Tortellini"), dinner().map { it.recipeId })
+
+        // Remove it; undo puts it back in its place.
+        compose.onNodeWithText(text(R.string.slot_editor_remove)).performClick()
+        backOnPlan()
+        compose.eventually { dinner().size == 2 }
+        compose.onNodeWithText(text(R.string.action_undo)).performClick()
+        compose.eventually { dinner().size == 3 }
+        assertEquals(listOf("Tacos", null, "Tortellini"), dinner().map { it.recipeId })
     }
 
     @Test

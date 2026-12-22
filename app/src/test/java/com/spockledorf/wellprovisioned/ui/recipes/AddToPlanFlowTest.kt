@@ -65,8 +65,8 @@ class AddToPlanFlowTest {
         compose.waitUntil(5_000) { compose.onAllNodes(matcher).fetchSemanticsNodes().isNotEmpty() }
     }
 
-    private fun dinnerToday(): MealPlanEntry? = runBlocking {
-        plan.entries(today, today).firstOrNull { it.slot == MealSlot.DINNER }
+    private fun dinnersToday(): List<MealPlanEntry> = runBlocking {
+        plan.entries(today, today).filter { it.slot == MealSlot.DINNER }
     }
 
     private fun dayLabel(date: LocalDate): String {
@@ -92,22 +92,23 @@ class AddToPlanFlowTest {
     }
 
     @Test
-    fun replacingTonightsDinnerCanBeUndone() {
+    fun addingToTonightsDinnerKeepsWhatIsThereAndCanBeUndone() {
         compose.onNodeWithContentDescription(text(R.string.action_more)).performClick()
         compose.onNodeWithText(text(R.string.add_to_plan)).performClick()
         waitFor(hasText(dayLabel(today.plusDays(1))))
 
         compose.onNodeWithContentDescription(text(R.string.add_to_plan_earlier)).performClick()
         compose.onNodeWithTag(AddToPlanTags.DAY).assertTextEquals(dayLabel(today))
-        compose.onNodeWithText(text(R.string.add_to_plan_replaces, "Tacos")).assertExists()
+        compose.onNodeWithText(text(R.string.add_to_plan_already, "Tacos")).assertExists()
         compose.onNodeWithContentDescription(text(R.string.cook_more)).performClick()
         compose.onNodeWithText(text(R.string.slot_servings, 5)).assertExists()
-        compose.onNodeWithText(text(R.string.add_to_plan_replace)).performClick()
+        compose.onNodeWithText(text(R.string.add_to_plan_add)).performClick()
 
-        compose.eventually { dinnerToday()?.let { it.recipeId == pancakes && it.servingsOverride == 5 } == true }
+        // Added after the tacos (M12), at 5 servings.
+        compose.eventually { dinnersToday().map { it.recipeId to it.servingsOverride } == listOf(tacos to null, pancakes to 5) }
         waitFor(hasText(text(R.string.action_undo)))
         compose.onNodeWithText(text(R.string.action_undo)).performClick()
-        compose.eventually { dinnerToday()?.recipeId == tacos }
+        compose.eventually { dinnersToday().map { it.recipeId } == listOf(tacos) }
     }
 
     @Test

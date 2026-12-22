@@ -13,7 +13,8 @@ public data object PlanRoute
 
 /** Edits one slot: [epochDay] is the date as LocalDate.toEpochDay(), [slot] a MealSlot name. */
 @Serializable
-public data class SlotEditorRoute(val epochDay: Long, val slot: String)
+/** Edits one item of a meal ([entryId]), or adds a new one to the meal when it is null (M12). */
+public data class SlotEditorRoute(val epochDay: Long, val slot: String, val entryId: String? = null)
 
 /** The Recipes tab: list, detail and editor. */
 @Serializable

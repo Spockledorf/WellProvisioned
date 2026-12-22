@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -79,12 +80,20 @@ import java.time.format.TextStyle
 /** Test tags for the plan grid. */
 public object PlanTags {
     public const val LIST: String = "plan"
+    /** A meal's first row: its first item, or "Add" when it is empty. */
     public fun cell(date: LocalDate, slot: MealSlot): String = "cell:${date.toEpochDay()}:${slot.name}"
+
+    /** Any item of a meal, by its id. */
+    public fun item(id: String): String = "item:$id"
+
+    /** The "Add another" button of a meal that has something (M12). */
+    public fun add(date: LocalDate, slot: MealSlot): String = "add:${date.toEpochDay()}:${slot.name}"
 }
 
 @Composable
 public fun PlanScreen(
-    onEditSlot: (LocalDate, MealSlot) -> Unit,
+    /** Opens the editor for one item, or for a new item of the meal when the id is null. */
+    onEditItem: (LocalDate, MealSlot, String?) -> Unit,
     onOpenShop: () -> Unit,
     onOpenSettings: () -> Unit,
     viewModel: PlanViewModel = hiltViewModel(),
@@ -106,13 +115,13 @@ public fun PlanScreen(
                 }
                 PlanEvent.NothingToCopy ->
                     snackbarHostState.showSnackbar(resources.getString(R.string.plan_nothing_to_copy))
-                is PlanEvent.Cleared -> {
+                is PlanEvent.Removed -> {
                     val result = snackbarHostState.showSnackbar(
-                        message = resources.getString(R.string.plan_cleared, resources.getString(event.slot.labelRes())),
+                        message = resources.getString(R.string.plan_removed, resources.getString(event.slot.labelRes())),
                         actionLabel = resources.getString(R.string.action_undo),
                         duration = SnackbarDuration.Long,
                     )
-                    if (result == SnackbarResult.ActionPerformed) viewModel.undoClear()
+                    if (result == SnackbarResult.ActionPerformed) viewModel.undoRemove()
                 }
                 PlanEvent.UndoFailed -> snackbarHostState.showSnackbar(resources.getString(R.string.plan_restore_failed))
                 PlanEvent.ShoppingListMade -> onOpenShop()
@@ -134,7 +143,7 @@ public fun PlanScreen(
             onOpenSettings = onOpenSettings,
             onWeekStartChange = viewModel::setWeekStart,
             onVisibleSlotsChange = viewModel::setVisibleSlots,
-            onEditSlot = onEditSlot,
+            onEditItem = onEditItem,
         ),
     )
 }
@@ -148,7 +157,7 @@ public data class PlanActions(
     val onOpenSettings: () -> Unit = {},
     val onWeekStartChange: (WeekStart) -> Unit = {},
     val onVisibleSlotsChange: (Set<MealSlot>) -> Unit = {},
-    val onEditSlot: (LocalDate, MealSlot) -> Unit = { _, _ -> },
+    val onEditItem: (LocalDate, MealSlot, String?) -> Unit = { _, _, _ -> },
 )
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -234,7 +243,7 @@ public fun PlanContent(
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 items(state.days, key = { it.date.toEpochDay() }) { day ->
-                    DayCard(day, onEditSlot = actions.onEditSlot)
+                    DayCard(day, onEditItem = actions.onEditItem)
                 }
             }
         }
@@ -277,7 +286,7 @@ private fun OverflowMenu(
 }
 
 @Composable
-private fun DayCard(day: PlanDayUi, onEditSlot: (LocalDate, MealSlot) -> Unit) {
+private fun DayCard(day: PlanDayUi, onEditItem: (LocalDate, MealSlot, String?) -> Unit) {
     val colors = if (day.isToday) {
         CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)
     } else {
@@ -303,53 +312,27 @@ private fun DayCard(day: PlanDayUi, onEditSlot: (LocalDate, MealSlot) -> Unit) {
         }
         day.cells.forEachIndexed { index, cell ->
             if (index > 0) HorizontalDivider(Modifier.padding(horizontal = 16.dp))
-            SlotRow(day.date, cell, onClick = { onEditSlot(day.date, cell.slot) })
+            SlotRow(day.date, cell, onEditItem = { id -> onEditItem(day.date, cell.slot, id) })
         }
     }
 }
 
+/**
+ * One meal: its label, then each item on its own line (M12), each opening its editor. An empty
+ * meal is one "Add" row; a meal with something has an Add button for another item.
+ */
 @Composable
-private fun SlotRow(date: LocalDate, cell: PlanCellUi, onClick: () -> Unit) {
+private fun SlotRow(date: LocalDate, cell: PlanCellUi, onEditItem: (String?) -> Unit) {
     val slot = slotName(cell.slot)
-    val text = cell.content?.let { contentText(it) }
-    val description = stringResource(
-        R.string.plan_cell_description,
-        slot,
-        formatDate(date, DAY_LONG),
-        text ?: stringResource(R.string.plan_cell_empty),
-    )
-    val actionLabel = stringResource(R.string.plan_cell_action)
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .heightIn(min = 48.dp)
-            // Before clearAndSetSemantics, which would clear it.
-            .testTag(PlanTags.cell(date, cell.slot))
-            .clickable(onClickLabel = actionLabel, onClick = onClick)
-            .clearAndSetSemantics {
-                contentDescription = description
-                onClick(label = actionLabel) {
-                    onClick()
-                    true
-                }
-            }
-            .padding(horizontal = 16.dp, vertical = 10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(
-            slot,
-            style = MaterialTheme.typography.labelLarge,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.width(96.dp),
-        )
-        if (text != null) {
-            Text(
-                text,
-                style = MaterialTheme.typography.bodyLarge,
-                fontWeight = if (cell.content is SlotContent.Recipe) FontWeight.Medium else FontWeight.Normal,
-                modifier = Modifier.weight(1f),
-            )
-        } else {
+    val day = formatDate(date, DAY_LONG)
+    if (cell.items.isEmpty()) {
+        MealLine(
+            description = stringResource(R.string.plan_cell_description, slot, day, stringResource(R.string.plan_cell_empty)),
+            actionLabel = stringResource(R.string.plan_cell_action),
+            tag = PlanTags.cell(date, cell.slot),
+            onClick = { onEditItem(null) },
+        ) {
+            SlotLabel(slot)
             Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Filled.Add, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
                 Text(
@@ -360,8 +343,82 @@ private fun SlotRow(date: LocalDate, cell: PlanCellUi, onClick: () -> Unit) {
                 )
             }
         }
+        return
+    }
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
+        Column(Modifier.weight(1f)) {
+            cell.items.forEachIndexed { index, item ->
+                val text = contentText(item.content)
+                MealLine(
+                    description = stringResource(R.string.plan_cell_description, slot, day, text),
+                    actionLabel = stringResource(R.string.plan_cell_action),
+                    tag = if (index == 0) PlanTags.cell(date, cell.slot) else PlanTags.item(item.id),
+                    onClick = { onEditItem(item.id) },
+                ) {
+                    // The label once, beside the first item; the rest line up under it.
+                    if (index == 0) SlotLabel(slot) else Box(Modifier.width(SLOT_LABEL_WIDTH))
+                    Text(
+                        text,
+                        style = MaterialTheme.typography.bodyLarge,
+                        fontWeight = if (item.content is SlotContent.Recipe) FontWeight.Medium else FontWeight.Normal,
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+            }
+        }
+        IconButton(
+            onClick = { onEditItem(null) },
+            modifier = Modifier.testTag(PlanTags.add(date, cell.slot)),
+        ) {
+            Icon(
+                Icons.Filled.Add,
+                contentDescription = stringResource(R.string.plan_add_to_meal, slot, day),
+                tint = MaterialTheme.colorScheme.primary,
+            )
+        }
     }
 }
+
+@Composable
+private fun SlotLabel(slot: String) {
+    Text(
+        slot,
+        style = MaterialTheme.typography.labelLarge,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.width(SLOT_LABEL_WIDTH),
+    )
+}
+
+/** A tappable line of the plan, read by TalkBack as one sentence. */
+@Composable
+private fun MealLine(
+    description: String,
+    actionLabel: String,
+    tag: String,
+    onClick: () -> Unit,
+    content: @Composable RowScope.() -> Unit,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 48.dp)
+            // Before clearAndSetSemantics, which would clear it.
+            .testTag(tag)
+            .clickable(onClickLabel = actionLabel, onClick = onClick)
+            .clearAndSetSemantics {
+                contentDescription = description
+                onClick(label = actionLabel) {
+                    onClick()
+                    true
+                }
+            }
+            .padding(horizontal = 16.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        content = content,
+    )
+}
+
+private val SLOT_LABEL_WIDTH = 96.dp
 
 @Composable
 internal fun WeekStartDialog(current: WeekStart, onSelect: (WeekStart) -> Unit, onDismiss: () -> Unit) {
@@ -437,17 +494,24 @@ private fun PlanPreview() {
                     PlanDayUi(
                         monday, isToday = true,
                         cells = listOf(
-                            PlanCellUi(MealSlot.BREAKFAST, null),
-                            PlanCellUi(MealSlot.LUNCH, SlotContent.Note("Chicken Salad")),
-                            PlanCellUi(MealSlot.DINNER, SlotContent.Recipe("Tortellini")),
+                            PlanCellUi(MealSlot.BREAKFAST),
+                            PlanCellUi(MealSlot.LUNCH, listOf(PlanItemUi("a", SlotContent.Note("Chicken Salad")))),
+                            PlanCellUi(
+                                MealSlot.DINNER,
+                                listOf(
+                                    PlanItemUi("b", SlotContent.Recipe("Chili")),
+                                    PlanItemUi("c", SlotContent.Recipe("Cornbread")),
+                                    PlanItemUi("d", SlotContent.Note("Salad")),
+                                ),
+                            ),
                         ),
                     ),
                     PlanDayUi(
                         monday.plusDays(1), isToday = false,
                         cells = listOf(
-                            PlanCellUi(MealSlot.BREAKFAST, null),
-                            PlanCellUi(MealSlot.LUNCH, SlotContent.Leftovers("Tortellini")),
-                            PlanCellUi(MealSlot.DINNER, SlotContent.EatOut("Date night")),
+                            PlanCellUi(MealSlot.BREAKFAST),
+                            PlanCellUi(MealSlot.LUNCH, listOf(PlanItemUi("e", SlotContent.Leftovers("Chili")))),
+                            PlanCellUi(MealSlot.DINNER, listOf(PlanItemUi("f", SlotContent.EatOut("Date night")))),
                         ),
                     ),
                 ),

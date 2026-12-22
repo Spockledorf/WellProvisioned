@@ -64,10 +64,13 @@ import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
-/** What the slot holds now, so the dialog can say it will be replaced. */
+/** What the meal already holds; the recipe is added after it (M12). */
 public sealed interface PlannedNow {
     public data class Recipe(val name: String) : PlannedNow
-    public data object Other : PlannedNow
+    public data class Note(val text: String) : PlannedNow
+    public data object Leftovers : PlannedNow
+    public data object EatOut : PlannedNow
+    public data object MissingRecipe : PlannedNow
 }
 
 /** The "Add to plan" dialog (M9). [servings] is null when the recipe does not say. */
@@ -79,7 +82,7 @@ public data class AddToPlanState(
     val servings: Int?,
     val recipeServings: Int?,
     val entries: List<MealPlanEntry> = emptyList(),
-    val replacing: PlannedNow? = null,
+    val alreadyPlanned: List<PlannedNow> = emptyList(),
 )
 
 public sealed interface AddToPlanEvent {
@@ -102,7 +105,7 @@ public class AddToPlanSession(
     public val eventFlow: Flow<AddToPlanEvent> = events.receiveAsFlow()
 
     private var recipeId: String = ""
-    private var replaced: Pair<MealPlanEntry, MealPlanEntry?>? = null
+    private var added: MealPlanEntry? = null
     private var recipeNames: Map<String, String> = emptyMap()
 
     public fun start(recipeId: String, recipeServings: Int?) {
@@ -114,10 +117,10 @@ public class AddToPlanSession(
             val slot = if (MealSlot.DINNER in slots) MealSlot.DINNER else slots.first()
             val entries = plan.entries(days.first(), days.last())
             recipeNames = recipes.observeRecipeSummaries().first().associate { it.id to it.name }
-            // The first day whose dinner is still empty.
+            // The first day whose dinner is still empty (adding to a meal is fine, but an empty one is likelier).
             val day = days.firstOrNull { d -> entries.none { it.date == d && it.slot == slot } } ?: today
             val own = recipeServings?.takeIf { it > 0 }
-            dialog.value = AddToPlanState(days, day, slots, slot, own, own, entries).withReplacing()
+            dialog.value = AddToPlanState(days, day, slots, slot, own, own, entries).withPlanned()
         }
     }
 
@@ -125,12 +128,12 @@ public class AddToPlanSession(
         dialog.update { state ->
             state ?: return@update null
             val index = (state.days.indexOf(state.day) + delta).coerceIn(0, state.days.lastIndex)
-            state.copy(day = state.days[index]).withReplacing()
+            state.copy(day = state.days[index]).withPlanned()
         }
     }
 
     public fun pickSlot(slot: MealSlot) {
-        dialog.update { it?.copy(slot = slot)?.withReplacing() }
+        dialog.update { it?.copy(slot = slot)?.withPlanned() }
     }
 
     public fun changeServings(delta: Int) {
@@ -147,7 +150,6 @@ public class AddToPlanSession(
     public fun confirm() {
         val state = dialog.value ?: return
         dialog.value = null
-        val previous = state.entries.firstOrNull { it.date == state.day && it.slot == state.slot }
         val entry = MealPlanEntry(
             date = state.day,
             slot = state.slot,
@@ -157,34 +159,32 @@ public class AddToPlanSession(
             id = newId(),
         )
         scope.launch {
-            plan.setEntry(entry)
-                .onSuccess {
-                    replaced = entry to previous
+            plan.addEntry(entry)
+                .onSuccess { saved ->
+                    added = saved
                     events.send(AddToPlanEvent.Planned(entry.date, entry.slot))
                 }
                 .onFailure { events.send(AddToPlanEvent.Failed) }
         }
     }
 
-    /** Puts back what the slot held before, or empties it. */
+    /** Takes the added recipe off the meal again; whatever else the meal held stays. */
     public fun undo() {
-        val (added, previous) = replaced ?: return
-        replaced = null
-        scope.launch {
-            if (previous != null) plan.setEntry(previous) else plan.clearSlot(added.date, added.slot)
-        }
+        val entry = added ?: return
+        added = null
+        scope.launch { plan.removeEntry(entry.id) }
     }
 
-    private fun AddToPlanState.withReplacing(): AddToPlanState {
-        val now = entries.firstOrNull { it.date == day && it.slot == slot }
-        val replacing = when {
-            now == null -> null
-            now.type == MealEntryType.RECIPE && now.recipeId != null ->
-                recipeNames[now.recipeId]?.let(PlannedNow::Recipe) ?: PlannedNow.Other
-            else -> PlannedNow.Other
-        }
-        return copy(replacing = replacing)
-    }
+    private fun AddToPlanState.withPlanned(): AddToPlanState = copy(
+        alreadyPlanned = entries.filter { it.date == day && it.slot == slot }.map { now ->
+            when (now.type) {
+                MealEntryType.RECIPE -> now.recipeId?.let(recipeNames::get)?.let(PlannedNow::Recipe) ?: PlannedNow.MissingRecipe
+                MealEntryType.NOTE -> PlannedNow.Note(now.text.orEmpty())
+                MealEntryType.LEFTOVERS -> PlannedNow.Leftovers
+                MealEntryType.EAT_OUT -> PlannedNow.EatOut
+            }
+        },
+    )
 
     private companion object {
         const val DAYS_AHEAD = 14
@@ -284,21 +284,27 @@ internal fun AddToPlanDialog(
                         }
                     }
                 }
-                state.replacing?.let { now ->
-                    Text(
+                if (state.alreadyPlanned.isNotEmpty()) {
+                    val names = state.alreadyPlanned.map { now ->
                         when (now) {
-                            is PlannedNow.Recipe -> stringResource(R.string.add_to_plan_replaces, now.name)
-                            PlannedNow.Other -> stringResource(R.string.add_to_plan_replaces_other)
-                        },
+                            is PlannedNow.Recipe -> now.name
+                            is PlannedNow.Note -> now.text
+                            PlannedNow.Leftovers -> stringResource(R.string.plan_leftovers)
+                            PlannedNow.EatOut -> stringResource(R.string.plan_eat_out)
+                            PlannedNow.MissingRecipe -> stringResource(R.string.plan_missing_recipe)
+                        }
+                    }
+                    Text(
+                        stringResource(R.string.add_to_plan_already, names.joinToString(", ")),
                         style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.error,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
             }
         },
         confirmButton = {
             TextButton(onClick = onConfirm) {
-                Text(stringResource(if (state.replacing != null) R.string.add_to_plan_replace else R.string.add_to_plan_add))
+                Text(stringResource(R.string.add_to_plan_add))
             }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cook_cancel)) } },

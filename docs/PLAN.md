@@ -20,7 +20,7 @@ Status: planning. Check boxes in this file as work lands (see "Working agreement
 |---|---|---|
 | One tab per recipe (amount / measurement / ingredient, directions, prep and cook time, yield, calories, tags, comments) | **Recipe** with structured ingredients | Recipes are linked by ID, never by name. |
 | Recipe Index with filters on Category and Tags | **Recipes screen**: search, category and tag filters, favorites | |
-| Meal Planner: 7 days, a recipe for dinner, free-text lunch | **Plan screen**: week view with Breakfast, Lunch and Dinner slots (Breakfast can be hidden in Settings) | A slot holds a recipe, a note, leftovers, or eating out. |
+| Meal Planner: 7 days, a recipe for dinner, free-text lunch | **Plan screen**: week view with Breakfast, Lunch and Dinner slots (Breakfast can be hidden in Settings) | A slot holds any mix of recipes, notes, leftovers and eating out, in order (since M12; before, one of them). |
 | Shopping List built from the week's recipes, "Need to Buy?" flag | **Shop screen**: generated list, grouped by aisle, check-off | Real quantity math, not text concatenation. |
 | Recipe categories and Measurement types lists | **Settings > Manage lists** | Editable categories, units and aisles. |
 | Share list (names and emails) | **Share list as text** (MVP), gist sync with an iPhone web app (M10, M11) | |
@@ -69,7 +69,7 @@ Bottom navigation with three destinations. Settings is reached from the top-bar 
 
 1. **Plan** (home)
    - Week strip with the date range (rolling 7 days by default; week start is configurable)
-   - Each day shows Breakfast, Lunch and Dinner rows (any slot can stay empty; Breakfast can be hidden); tap to assign: pick recipe, type a note, mark leftovers (optionally from a specific day), mark eating out, or clear
+   - Each day shows Breakfast, Lunch and Dinner rows (any slot can stay empty; Breakfast can be hidden); tap to assign: pick recipe, type a note, mark leftovers (optionally from a specific day), mark eating out, or remove. Since M12 a meal holds several items, each on its own line with its own editor, and Add puts another in the meal
    - "Generate shopping list" action for the visible week
 2. **Recipes**
    - Searchable list with category and tag filter chips; incomplete recipes flagged
@@ -237,7 +237,7 @@ Today one item fills a meal, and three places rely on it: the database (a unique
 
 - [x] Domain and format (`shared/`, test first): `position` on plan entries; the week view holds a list per meal; copying keeps whole meals; backup schemaVersion 4 with `position` (version 3 still reads); the merge keeps different items in the same meal (example 20) and the same thing once (20b, as when both phones load the sample week); SYNC_SPEC and DATA_MODEL updated. **Not pushed until Android holds several items** (next step): a gist with two items in one meal would fail to load into Android's current database
 - [x] Android data: Room version 4 (the unique index on date and meal goes, `position` added), migration 3 to 4 and its test; the repository adds, edits, moves and removes single items, clears a meal and undoes both; copying adds whole meals; the list counts every recipe in a meal (tested). Until the screens change, they edit a meal's first item and leave any others alone
-- [ ] Android screens: the plan shows each item of a meal on its own line; tapping a meal opens its items (edit, move up and down, remove with undo, Add); the slot editor edits one item; "Add to plan" from a recipe adds to the meal instead of replacing; "Cooked it" from the plan per recipe; Compose tests
+- [x] Android screens: the plan shows each item of a meal on its own line, each opening its own editor, and a meal with something has an Add button for another item (no separate meal page: one tap fewer for the usual one-dish meal). The editor edits or adds one item; "Item 2 of 3 in this meal" with Move up and Move down; Remove with undo on the plan. "Add to plan" from a recipe adds after what the meal holds and says what that is; undo takes off only the added recipe. "Cooked it" and cook mode work per recipe, from its editor. Compose tests
 - [ ] iPhone: the same plan and meal editor
 - [ ] Links: the source link opens in the browser, and a planned recipe opens its recipe page, on both apps
 - [ ] Two-device check by the user

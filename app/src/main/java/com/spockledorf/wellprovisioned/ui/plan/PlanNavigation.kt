@@ -8,14 +8,12 @@ import androidx.navigation.NavController
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.navigation
-import com.spockledorf.wellprovisioned.domain.model.MealSlot
 import com.spockledorf.wellprovisioned.ui.navigation.CookModeRoute
 import com.spockledorf.wellprovisioned.ui.navigation.PlanGraph
 import com.spockledorf.wellprovisioned.ui.navigation.PlanRoute
 import com.spockledorf.wellprovisioned.ui.navigation.SlotEditorRoute
-import java.time.LocalDate
 
-/** The Plan tab: week view and slot editor. */
+/** The Plan tab: week view and the editor for one item of a meal. */
 public fun NavGraphBuilder.planGraph(
     navController: NavController,
     onOpenShop: () -> Unit,
@@ -24,18 +22,17 @@ public fun NavGraphBuilder.planGraph(
     navigation<PlanGraph>(startDestination = PlanRoute) {
         composable<PlanRoute> { entry ->
             val viewModel: PlanViewModel = hiltViewModel()
-            val clearRequest by entry.savedStateHandle
-                .getStateFlow<String?>(PlanViewModel.CLEAR_REQUEST_KEY, null)
+            val removeRequest by entry.savedStateHandle
+                .getStateFlow<String?>(PlanViewModel.REMOVE_REQUEST_KEY, null)
                 .collectAsStateWithLifecycle()
-            LaunchedEffect(clearRequest) {
-                clearRequest?.let { request ->
-                    entry.savedStateHandle[PlanViewModel.CLEAR_REQUEST_KEY] = null
-                    val (day, slot) = request.split(':')
-                    viewModel.clearSlot(LocalDate.ofEpochDay(day.toLong()), MealSlot.valueOf(slot))
+            LaunchedEffect(removeRequest) {
+                removeRequest?.let { id ->
+                    entry.savedStateHandle[PlanViewModel.REMOVE_REQUEST_KEY] = null
+                    viewModel.removeEntry(id)
                 }
             }
             PlanScreen(
-                onEditSlot = { date, slot -> navController.navigate(SlotEditorRoute(date.toEpochDay(), slot.name)) },
+                onEditItem = { date, slot, id -> navController.navigate(SlotEditorRoute(date.toEpochDay(), slot.name, id)) },
                 onOpenShop = onOpenShop,
                 onOpenSettings = onOpenSettings,
                 viewModel = viewModel,
@@ -44,10 +41,10 @@ public fun NavGraphBuilder.planGraph(
         composable<SlotEditorRoute> {
             SlotEditorScreen(
                 onClose = { navController.navigateUp() },
-                onClear = { date, slot ->
-                    // The plan screen clears it, so its undo snackbar outlives the editor.
+                onRemove = { id ->
+                    // The plan screen removes it, so its undo snackbar outlives the editor.
                     val planEntry = runCatching { navController.getBackStackEntry<PlanRoute>() }.getOrNull()
-                    planEntry?.savedStateHandle?.set(PlanViewModel.CLEAR_REQUEST_KEY, "${date.toEpochDay()}:${slot.name}")
+                    planEntry?.savedStateHandle?.set(PlanViewModel.REMOVE_REQUEST_KEY, id)
                     navController.navigateUp()
                 },
                 onCook = { id, servings -> navController.navigate(CookModeRoute(id, servings ?: 0)) },

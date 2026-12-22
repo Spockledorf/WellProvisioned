@@ -65,8 +65,11 @@ public data class SlotEditorUiState(
     val recipes: List<RecipeSummary> = emptyList(),
     val hasAnyRecipes: Boolean = false,
     val leftoverOptions: List<LeftoverOption> = emptyList(),
-    /** Whether the slot already has an entry (so Clear makes sense). */
+    /** Whether this item is already in the plan (so Remove makes sense); false when adding one. */
     val isFilled: Boolean = false,
+    /** This item's place in its meal, from 0, and how many items the meal has (M12: move up and down). */
+    val position: Int = 0,
+    val mealSize: Int = 0,
     val planned: PlannedMeal? = null,
 )
 
@@ -91,6 +94,9 @@ public class SlotEditorViewModel @Inject constructor(
     public val date: LocalDate = LocalDate.ofEpochDay(route.epochDay)
     public val slot: MealSlot = MealSlot.valueOf(route.slot)
 
+    /** The item being edited; null when adding one to the meal. */
+    public val entryId: String? = route.entryId
+
     private val draft = MutableStateFlow(SlotDraft())
     private val loaded = MutableStateFlow<Loaded?>(null)
     private val planned = MutableStateFlow<PlannedMeal?>(null)
@@ -114,18 +120,43 @@ public class SlotEditorViewModel @Inject constructor(
                     entry.recipeId?.let(names::get)?.let { LeftoverOption(entry.id, entry.date, entry.slot, it) }
                 },
                 isFilled = loaded?.existing != null,
+                position = loaded?.position ?: 0,
+                mealSize = loaded?.mealSize ?: 0,
                 planned = meal,
             )
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), SlotEditorUiState(date = date, slot = slot))
 
     init {
         viewModelScope.launch {
-            val nearby = plan.entries(date.minusDays(LEFTOVER_LOOKBACK_DAYS), date)
-            val current = nearby.firstOrNull { it.date == date && it.slot == slot }
+            load(firstLoad = true)
+        }
+    }
+
+    /** Reads this item and its meal; the first time, the draft too. */
+    private suspend fun load(firstLoad: Boolean) {
+        val nearby = plan.entries(date.minusDays(LEFTOVER_LOOKBACK_DAYS), date)
+        val meal = nearby.filter { it.date == date && it.slot == slot }
+        val current = route.entryId?.let { id -> meal.firstOrNull { it.id == id } }
+        if (firstLoad) {
             existing = current
             if (current != null) draft.value = current.toDraft()
             planned.value = current?.toPlanned()
-            loaded.value = Loaded(current, leftoverSources(nearby, date, slot))
+        }
+        loaded.value = Loaded(
+            existing = current,
+            // Earlier meals only: never this meal, so never this item or its neighbours.
+            sources = leftoverSources(nearby, date, slot),
+            position = meal.indexOfFirst { it.id == current?.id }.coerceAtLeast(0),
+            mealSize = meal.size,
+        )
+    }
+
+    /** Moves this item up (-1) or down (+1) in its meal, straight away (M12). */
+    public fun move(by: Int) {
+        val id = existing?.id ?: return
+        viewModelScope.launch {
+            plan.moveEntry(id, by)
+            load(firstLoad = false)
         }
     }
 
@@ -201,13 +232,20 @@ public class SlotEditorViewModel @Inject constructor(
             MealEntryType.EAT_OUT -> base.copy(text = d.eatOut.trim().ifEmpty { null })
         }
         viewModelScope.launch {
-            plan.setEntry(entry)
+            // An item already in the plan changes in place; a new one goes at the end of the meal.
+            val result = if (existing != null) plan.setEntry(entry) else plan.addEntry(entry).map { }
+            result
                 .onSuccess { events.send(SlotEditorEvent.Saved) }
                 .onFailure { events.send(SlotEditorEvent.SaveFailed) }
         }
     }
 
-    private data class Loaded(val existing: MealPlanEntry?, val sources: List<MealPlanEntry>)
+    private data class Loaded(
+        val existing: MealPlanEntry?,
+        val sources: List<MealPlanEntry>,
+        val position: Int,
+        val mealSize: Int,
+    )
 
     private fun MealPlanEntry.toDraft(): SlotDraft = SlotDraft(
         type = type,

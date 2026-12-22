@@ -127,7 +127,8 @@
         <item quantity="other">Copied %1$d meals from last week</item>
     </plurals>
     <string name="plan_nothing_to_copy">Nothing to copy: last week is empty or this week is already full.</string>
-    <string name="plan_cleared">Cleared %1$s</string>
+    <string name="plan_removed">Removed from %1$s</string>
+    <string name="plan_add_to_meal">Add to %1$s, %2$s</string>
     <string name="plan_restore_failed">Couldn\'t undo</string>
     <string name="plan_leftovers">Leftovers</string>
     <string name="plan_leftovers_from">Leftovers: %1$s</string>
@@ -141,7 +142,10 @@
     <string name="plan_dialog_done">Done</string>
 
     <!-- Slot editor -->
-    <string name="slot_editor_clear">Clear</string>
+    <string name="slot_editor_remove">Remove</string>
+    <string name="slot_editor_position">Item %1$d of %2$d in this meal</string>
+    <string name="slot_editor_move_up">Move up</string>
+    <string name="slot_editor_move_down">Move down</string>
     <string name="slot_type_recipe">Recipe</string>
     <string name="slot_type_note">Note</string>
     <string name="slot_type_leftovers">Leftovers</string>
@@ -354,11 +358,9 @@
     <!-- Recipe: add to plan (M9) -->
     <string name="add_to_plan">Add to plan</string>
     <string name="add_to_plan_add">Add</string>
-    <string name="add_to_plan_replace">Replace</string>
     <string name="add_to_plan_earlier">Earlier day</string>
     <string name="add_to_plan_later">Later day</string>
-    <string name="add_to_plan_replaces">Replaces %1$s</string>
-    <string name="add_to_plan_replaces_other">Replaces what is planned there</string>
+    <string name="add_to_plan_already">Already in this meal: %1$s. This recipe is added after it.</string>
     <string name="add_to_plan_done">Planned for %1$s, %2$s</string>
     <string name="add_to_plan_failed">Couldn\'t add it to the plan. Try again.</string>
 

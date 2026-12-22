@@ -47,7 +47,11 @@ public sealed interface SlotContent {
     public data class EatOut(val text: String?) : SlotContent
 }
 
-public data class PlanCellUi(val slot: MealSlot, val content: SlotContent?)
+/** One item of a meal. */
+public data class PlanItemUi(val id: String, val content: SlotContent)
+
+/** One meal of a day: its items in order (M12: any number), empty when nothing is planned. */
+public data class PlanCellUi(val slot: MealSlot, val items: List<PlanItemUi> = emptyList())
 
 public data class PlanDayUi(val date: LocalDate, val isToday: Boolean, val cells: List<PlanCellUi>)
 
@@ -67,7 +71,8 @@ public sealed interface PlanEvent {
 
     public data object NothingToCopy : PlanEvent
 
-    public data class Cleared(val slot: MealSlot) : PlanEvent
+    /** One item was removed from a meal (M12); undo puts it back. */
+    public data class Removed(val slot: MealSlot) : PlanEvent
 
     public data object UndoFailed : PlanEvent
 
@@ -107,7 +112,7 @@ public class PlanViewModel @Inject constructor(
     private val weekOffset = MutableStateFlow(0L)
     private val events = Channel<PlanEvent>(Channel.BUFFERED)
     private var lastCopied: List<String> = emptyList()
-    private var lastCleared: List<MealPlanEntry> = emptyList()
+    private var lastRemoved: List<MealPlanEntry> = emptyList()
 
     public val eventFlow: Flow<PlanEvent> = events.receiveAsFlow()
 
@@ -130,7 +135,7 @@ public class PlanViewModel @Inject constructor(
                             date = day.date,
                             isToday = day.date == today,
                             cells = day.cells.map { cell ->
-                                PlanCellUi(cell.slot, cell.entry?.let { describe(it, recipeNames, byId) })
+                                PlanCellUi(cell.slot, cell.entries.map { PlanItemUi(it.id, describe(it, recipeNames, byId)) })
                             },
                         )
                     },
@@ -196,19 +201,18 @@ public class PlanViewModel @Inject constructor(
         }
     }
 
-    /** Clears a slot and offers undo. The slot editor asks for this through navigation. */
-    public fun clearSlot(date: LocalDate, slot: MealSlot) {
+    /** Removes one item of a meal and offers undo. The slot editor asks for this through navigation. */
+    public fun removeEntry(id: String) {
         viewModelScope.launch {
-            val cleared = plan.clearSlot(date, slot)
-            if (cleared.isEmpty()) return@launch
-            lastCleared = cleared
-            events.send(PlanEvent.Cleared(slot))
+            val removed = plan.removeEntry(id) ?: return@launch
+            lastRemoved = listOf(removed)
+            events.send(PlanEvent.Removed(removed.slot))
         }
     }
 
-    public fun undoClear() {
-        val entries = lastCleared
-        lastCleared = emptyList()
+    public fun undoRemove() {
+        val entries = lastRemoved
+        lastRemoved = emptyList()
         if (entries.isEmpty()) return
         viewModelScope.launch {
             if (plan.restoreEntries(entries) < entries.size) events.send(PlanEvent.UndoFailed)
@@ -216,8 +220,8 @@ public class PlanViewModel @Inject constructor(
     }
 
     public companion object {
-        /** Saved-state key on the plan's back-stack entry: "epochDay:SLOT" of a slot to clear. */
-        public const val CLEAR_REQUEST_KEY: String = "clearSlot"
+        /** Saved-state key on the plan's back-stack entry: the id of a meal item to remove. */
+        public const val REMOVE_REQUEST_KEY: String = "removeEntry"
         private const val DAYS_IN_WEEK = 7L
         private const val DAYS_BEFORE = 7L
         private const val STOP_TIMEOUT_MS = 5_000L
